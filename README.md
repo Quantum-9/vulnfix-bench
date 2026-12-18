@@ -83,7 +83,7 @@ moves. The harness blocks the ones it can and says which it can't:
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                     # 45 tests, no network (one needs the claude extra)
+pytest -q                     # 47 tests, no network (one needs the claude extra)
 vulnfix-bench list
 vulnfix-bench validate
 vulnfix-bench run --agent noop       # must fix 0 of 10
@@ -104,6 +104,11 @@ vulnfix-bench report results.jsonl
 The report gives, per model: tasks fixed, pass rate, how many fixes broke
 functionality, refusals, mean turns, total cost and cost per fix, then a
 per-task grid. `--trials N` repeats every task to measure variance.
+
+Each result row also carries a `transcript`: every tool call the agent made, in
+order, with its input and output (long text clipped to 2,000 characters). Open a
+results file in [agent-run-viewer](https://github.com/Quantum-9/agent-run-viewer)
+to step through a run.
 
 Costs come from list prices in `src/vulnfix_bench/pricing.py` (November 2026);
 check current pricing before quoting a number. The agent uses prompt caching,

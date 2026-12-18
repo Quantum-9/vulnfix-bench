@@ -110,3 +110,28 @@ def test_infinite_loop_times_out(monkeypatch):
     g = grader.grade(task, ws.root, timeout=3)
     ws.cleanup()
     assert g.functional.timed_out and not g.passed
+
+
+def test_transcript_records_each_tool_call_in_order():
+    tasks = {t.id: t for t in load_tasks()}
+    row = run_task(tasks["path-traversal"], make_agent("reference"))
+    steps = row["transcript"]
+    assert [s["step"] for s in steps] == list(range(1, len(steps) + 1))
+    assert steps[-1]["tool"] == "submit" and steps[-1]["output"] == "submitted"
+    assert all(not s["is_error"] for s in steps)
+    assert sum(row["tool_calls"].values()) == len(steps)
+
+
+def test_transcript_clips_long_text():
+    from vulnfix_bench.toolbox import ToolBox
+    from vulnfix_bench.workspace import Workspace
+    task = load_tasks()[0]
+    ws = Workspace.from_repo(task.repo)
+    try:
+        box = ToolBox(task, ws)
+        box.call("write_file", {"path": "nope/../../escape.py", "content": "x" * 5000})
+        step = box.transcript[0]
+        assert step["is_error"] is True
+        assert len(step["input"]["content"]) < 2100 and step["input"]["content"].endswith("[5000 chars]")
+    finally:
+        ws.cleanup()

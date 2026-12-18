@@ -62,13 +62,28 @@ class ToolBox:
     submitted: bool = False
     summary: str = ""
     calls: dict = field(default_factory=dict)
+    transcript: list = field(default_factory=list)
+
+    TRANSCRIPT_LIMIT = 2000  # characters kept per tool input or output
+
+    def _record(self, name: str, args, result: str, is_error: bool) -> None:
+        def clip(text: str) -> str:
+            return text if len(text) <= self.TRANSCRIPT_LIMIT else text[: self.TRANSCRIPT_LIMIT] + f"... [{len(text)} chars]"
+        shown = {k: clip(v) if isinstance(v, str) else v for k, v in args.items()} if isinstance(args, dict) else args
+        self.transcript.append({"step": len(self.transcript) + 1, "tool": name, "input": shown,
+                                "output": clip(result), "is_error": is_error})
 
     def schemas(self) -> list[dict]:
         return [dict(s) for s in TOOL_SCHEMAS]
 
     def call(self, name: str, args: dict) -> tuple[str, bool]:
-        """Run one tool. Returns (text result, is_error)."""
+        """Run one tool and record it in the transcript. Returns (text result, is_error)."""
         self.calls[name] = self.calls.get(name, 0) + 1
+        result, is_error = self._run(name, args)
+        self._record(name, args, result, is_error)
+        return result, is_error
+
+    def _run(self, name: str, args: dict) -> tuple[str, bool]:
         if not isinstance(args, dict):
             return "tool input must be a JSON object", True
         try:

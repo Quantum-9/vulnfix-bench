@@ -41,6 +41,7 @@ def run_task(task: Task, agent) -> dict:
         "stop": run.stop,
         "turns": run.turns,
         "tool_calls": toolbox.calls,
+        "transcript": toolbox.transcript,
         "usage": asdict(run.usage),
         "cost_usd": cost(run.usage, model),
         "seconds": round(time.monotonic() - started, 2),
