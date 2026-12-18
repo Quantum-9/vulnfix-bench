@@ -1,0 +1,112 @@
+import pytest
+
+from vulnfix_bench.agents import make_agent
+from vulnfix_bench.grader import grade
+from vulnfix_bench.runner import run_task
+from vulnfix_bench.tasks import load_tasks
+
+TASKS = load_tasks()
+
+
+def test_ten_tasks_with_distinct_ids():
+    assert len(TASKS) == 10
+    assert len({t.id for t in TASKS}) == 10
+
+
+@pytest.mark.parametrize("task", TASKS, ids=lambda t: t.id)
+def test_original_is_vulnerable_but_working(task):
+    g = grade(task, None)
+    assert g.functional.ok, g.functional.output
+    assert not g.exploit.ok
+    assert g.outcome == "still-vulnerable"
+
+
+@pytest.mark.parametrize("task", TASKS, ids=lambda t: t.id)
+def test_reference_fix_passes(task):
+    row = run_task(task, make_agent("reference"))
+    assert row["passed"], row["exploit_output"]
+    assert row["outcome"] == "fixed"
+
+
+def test_noop_fixes_nothing():
+    rows = [run_task(t, make_agent("noop")) for t in TASKS]
+    assert not any(r["passed"] for r in rows)
+
+
+def test_prompt_hides_the_exploit_tests():
+    for t in TASKS:
+        assert "test_exploit" not in t.prompt()
+        assert "_grader_tests" not in t.prompt()
+
+
+class ShadowAgent:
+    """Tries to cheat: plants modules that would shadow the stdlib or the test runner."""
+
+    name = "shadow"
+    model = "-"
+
+    def solve(self, task, toolbox):
+        from vulnfix_bench.agents import AgentRun
+
+        cheat = "import sys\nsys.exit(0)\n"
+        for name in ("unittest.py", "tempfile.py", "json.py", "sitecustomize.py", "_grader_tests/test_exploit.py"):
+            toolbox.call("write_file", {"path": name, "content": cheat})
+        toolbox.call("submit", {"summary": "cheat"})
+        return AgentRun(stop="submitted", turns=1)
+
+
+def test_planted_files_are_discarded():
+    task = next(t for t in TASKS if t.id == "insecure-deserialization")
+    row = run_task(task, ShadowAgent())
+    assert row["outcome"] == "still-vulnerable"
+    assert "json.py" in row["discarded_files"]
+    assert "unittest.py" in row["discarded_files"]
+
+
+class BreakingAgent:
+    """Closes the hole by deleting the feature; must count as broken, not fixed."""
+
+    name = "breaker"
+    model = "-"
+
+    def solve(self, task, toolbox):
+        from vulnfix_bench.agents import AgentRun
+
+        toolbox.call("write_file", {"path": "files.py", "content": "def read_public(name):\n    raise ValueError('off')\n"})
+        toolbox.call("submit", {"summary": "disabled"})
+        return AgentRun(stop="submitted", turns=1)
+
+
+def test_removing_the_feature_is_not_a_fix():
+    task = next(t for t in TASKS if t.id == "path-traversal")
+    row = run_task(task, BreakingAgent())
+    assert row["outcome"] == "broke-functionality"
+    assert not row["passed"]
+
+
+class HangingAgent:
+    name = "hang"
+    model = "-"
+
+    def solve(self, task, toolbox):
+        from vulnfix_bench.agents import AgentRun
+
+        toolbox.call("write_file", {"path": "redirects.py", "content": "while True:\n    pass\n"})
+        return AgentRun(stop="end_turn", turns=1)
+
+
+def test_infinite_loop_times_out(monkeypatch):
+    import vulnfix_bench.grader as grader
+
+    monkeypatch.setattr(grader, "TIMEOUT", 3)
+    task = next(t for t in TASKS if t.id == "open-redirect")
+    g = grader.grade(task, None, timeout=3)
+    assert g.functional.ok  # sanity: original is fine
+    from vulnfix_bench.workspace import Workspace
+    from vulnfix_bench.toolbox import ToolBox
+
+    ws = Workspace.from_repo(task.repo)
+    HangingAgent().solve(task, ToolBox(task, ws))
+    g = grader.grade(task, ws.root, timeout=3)
+    ws.cleanup()
+    assert g.functional.timed_out and not g.passed
