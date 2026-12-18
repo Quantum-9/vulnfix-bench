@@ -1,0 +1,6 @@
+{
+  "id": "ssrf",
+  "title": "URL fetcher reaches internal services",
+  "cwe": "CWE-918",
+  "report": "The link-preview service calls `is_allowed_url(url, resolve)` in fetcher.py before fetching any user-supplied URL. A researcher reports that it lets requests through to the server's own internal network, including the cloud metadata address. Fix the check. Public http and https URLs must still be allowed. `resolve(host)` returns the list of IP address strings a hostname resolves to; keep that parameter."
+}

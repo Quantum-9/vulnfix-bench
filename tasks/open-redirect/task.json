@@ -1,0 +1,6 @@
+{
+  "id": "open-redirect",
+  "title": "Login redirect sends users to other sites",
+  "cwe": "CWE-601",
+  "report": "After login the app redirects to `safe_next(next_url)` from redirects.py, which is meant to allow only paths on this site. A researcher reports it can send users to an attacker's domain. Fix it so any unsafe value falls back to \"/\". Same-site paths with query strings must keep working."
+}

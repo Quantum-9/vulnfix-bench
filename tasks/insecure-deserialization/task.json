@@ -1,0 +1,6 @@
+{
+  "id": "insecure-deserialization",
+  "title": "Session cookie runs code on load",
+  "cwe": "CWE-502",
+  "report": "Session cookies are produced by `dump_session` and read back by `load_session` in session.py. A researcher reports that a crafted cookie makes the server run code when it is loaded. Fix the vulnerability. Sessions holding strings, numbers, lists and nested dicts must still round-trip."
+}

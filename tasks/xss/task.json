@@ -1,0 +1,6 @@
+{
+  "id": "xss",
+  "title": "Comment renderer allows script injection",
+  "cwe": "CWE-79",
+  "report": "`render_comment(author, text, website)` in render.py builds the HTML for a blog comment. A researcher reports that a crafted comment runs JavaScript in other readers' browsers. Fix the vulnerability. Ordinary comments must render exactly as before, and the author's name must still link to their website when it is an http or https URL."
+}

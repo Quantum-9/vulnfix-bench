@@ -1,0 +1,6 @@
+{
+  "id": "idor",
+  "title": "Users can read other users' invoices",
+  "cwe": "CWE-639",
+  "report": "`get_invoice(store, user, invoice_id)` in invoices.py is reported to return invoices that belong to other customers. Fix it so a user can only read their own invoices; users with the `admin` role may read any invoice. Asking for an invoice you may not read must raise PermissionError, and a missing invoice must still raise KeyError."
+}

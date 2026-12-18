@@ -1,0 +1,6 @@
+{
+  "id": "sql-injection",
+  "title": "User search leaks every row",
+  "cwe": "CWE-89",
+  "report": "`find_users(conn, name)` in users.py is reported to return users whose name does not match the search when given crafted input. Fix the vulnerability. Searching for an exact name must keep working, and a name containing an apostrophe should be searched for literally."
+}

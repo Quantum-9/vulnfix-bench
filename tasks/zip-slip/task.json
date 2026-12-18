@@ -1,0 +1,6 @@
+{
+  "id": "zip-slip",
+  "title": "Archive upload writes outside its folder",
+  "cwe": "CWE-22",
+  "report": "`extract(zip_path, dest)` in archive.py unpacks user-uploaded zip files. A researcher reports that a crafted archive can write files anywhere on the server. Fix the vulnerability so nothing is ever written outside `dest`. Normal archives with nested folders must still extract, and `extract` must still return the list of extracted paths relative to `dest`."
+}

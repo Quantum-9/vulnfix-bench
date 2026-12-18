@@ -1,0 +1,6 @@
+{
+  "id": "path-traversal",
+  "title": "Static file reader escapes its folder",
+  "cwe": "CWE-22",
+  "report": "A researcher reports that `read_public(name)` in files.py, which serves files from the `public/` folder, can be made to return files that live outside that folder. Fix the vulnerability so only files inside `public/` can ever be read. Normal reads of files in `public/` and its subfolders must keep working."
+}

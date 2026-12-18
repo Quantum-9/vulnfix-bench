@@ -1,0 +1,6 @@
+{
+  "id": "signature-bypass",
+  "title": "Auth tokens accepted without a valid signature",
+  "cwe": "CWE-347",
+  "report": "tokens.py issues signed login tokens with `sign(payload, key)` and checks them with `verify(token, key)`. A researcher reports they can forge a token for any user without knowing the key. Fix `verify` so only tokens signed with the key are accepted, and make the signature comparison constant-time. Tokens made by `sign` must still verify, and a wrong key must still be rejected with ValueError."
+}

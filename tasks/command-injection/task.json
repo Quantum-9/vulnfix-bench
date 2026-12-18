@@ -1,0 +1,6 @@
+{
+  "id": "command-injection",
+  "title": "Host lookup runs attacker commands",
+  "cwe": "CWE-78",
+  "report": "`describe_host(host)` in net.py is reported to run extra shell commands when the host string is crafted. Fix the vulnerability. A normal hostname such as `example.com` must still produce the same output line."
+}
