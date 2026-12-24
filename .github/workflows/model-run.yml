@@ -19,6 +19,10 @@ on:
         description: "USD per million cached input tokens (optional)"
         required: false
         default: ""
+      reasoning_effort:
+        description: "Reasoning effort (none, minimal, low, medium, high)"
+        required: true
+        default: "low"
       only:
         description: "Task ids to run, space-separated (blank runs all)"
         required: false
@@ -43,6 +47,7 @@ jobs:
       PRICE_CACHED: ${{ inputs.price_cached }}
       MAX_COST: ${{ inputs.max_cost_usd }}
       ONLY: ${{ inputs.only }}
+      EFFORT: ${{ inputs.reasoning_effort }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,7 +63,7 @@ jobs:
           if [ -n "$ONLY" ]; then read -ra ids <<< "$ONLY"; extra+=(--only "${ids[@]}"); fi
           vulnfix-bench run --agent openai --model "$MODEL" \
             --price-in "$PRICE_IN" --price-out "$PRICE_OUT" "${extra[@]}" \
-            --max-cost-usd "$MAX_COST" --out results.jsonl
+            --reasoning-effort "$EFFORT" --max-cost-usd "$MAX_COST" --out results.jsonl
       - name: Report
         if: always()
         run: |

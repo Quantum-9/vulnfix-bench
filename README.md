@@ -86,7 +86,7 @@ moves. The harness blocks the ones it can and says which it can't:
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                     # 60 tests, no network (one needs the claude extra)
+pytest -q                     # 62 tests, no network (one needs the claude extra)
 vulnfix-bench list
 vulnfix-bench validate
 vulnfix-bench run --agent noop       # must fix 0 of 10
@@ -110,10 +110,11 @@ To measure an OpenAI model:
 pip install -e ".[openai]"
 export OPENAI_API_KEY=...
 vulnfix-bench run --agent openai --model MODEL_ID \
-  --price-in 0.15 --price-out 0.60 --max-cost-usd 3 --out results.jsonl
+  --price-in 1.00 --price-out 5.00 --reasoning-effort low --max-cost-usd 3 --out results.jsonl
 ```
 
-OpenAI prices aren't built in, so pass the model's current prices: they feed
+The agent uses the Responses API, since current OpenAI reasoning models only
+combine function tools with reasoning there. OpenAI prices aren't built in, so pass the model's current prices: they feed
 the cost column and the `--max-cost-usd` cap, which stops starting new tasks
 once the estimated spend reaches it. If the key runs out of credit, the
 remaining tasks are skipped and recorded as errors.

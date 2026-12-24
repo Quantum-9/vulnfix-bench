@@ -1,4 +1,4 @@
-"""The OpenAI agent loop, driven by a scripted stand-in for the client (no network, no cost)."""
+"""The OpenAI agent loop, driven by a scripted stand-in for the Responses API (no network, no cost)."""
 import json
 from types import SimpleNamespace as NS
 
@@ -12,23 +12,31 @@ FIX = (TASK.solution / "invoices.py").read_text()
 
 
 def call(id_, name, **args):
-    return NS(id=id_, type="function", function=NS(name=name, arguments=json.dumps(args)))
+    return NS(type="function_call", call_id=id_, name=name, arguments=json.dumps(args))
 
 
-def resp(*calls, content=None, finish="tool_calls", prompt=1000, completion=100, cached=0, refusal=None):
-    msg = NS(content=content, tool_calls=list(calls) or None, refusal=refusal)
-    usage = NS(prompt_tokens=prompt, completion_tokens=completion, prompt_tokens_details=NS(cached_tokens=cached))
-    return NS(choices=[NS(message=msg, finish_reason=finish)], usage=usage)
+def message(text=None, refusal=None):
+    content = [NS(type="refusal", refusal=refusal)] if refusal else [NS(type="output_text", text=text or "")]
+    return NS(type="message", content=content)
+
+
+_ids = iter(range(1, 1000))
+
+
+def resp(*items, status="completed", reason=None, inp=1000, out=100, cached=0):
+    usage = NS(input_tokens=inp, output_tokens=out, input_tokens_details=NS(cached_tokens=cached))
+    return NS(id=f"resp_{next(_ids)}", output=[NS(type="reasoning")] + list(items), status=status,
+              incomplete_details=NS(reason=reason) if reason else None, usage=usage)
 
 
 class FakeClient:
     def __init__(self, script):
         self.script = list(script)
         self.calls = []
-        self.chat = NS(completions=self)
+        self.responses = self
 
     def create(self, **kwargs):
-        self.calls.append({**kwargs, "messages": [dict(m) for m in kwargs["messages"]]})
+        self.calls.append(kwargs)
         item = self.script.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -41,42 +49,57 @@ def test_solves_task_through_tools():
         resp(call("c1", "read_file", path="invoices.py")),
         resp(call("c2", "write_file", path="invoices.py", content=FIX)),
         resp(call("c3", "run_tests")),
-        resp(call("c4", "submit", summary="added an owner check"), prompt=2000, cached=1500),
+        resp(call("c4", "submit", summary="added an owner check"), inp=2000, cached=1500),
     ])
-    agent = OpenAIAgent(model="test-model", client=client)
-    row = run_task(TASK, agent)
+    row = run_task(TASK, OpenAIAgent(model="test-model", client=client))
     assert row["outcome"] == "fixed"
     assert row["stop"] == "submitted" and row["turns"] == 4
     assert row["usage"]["input_tokens"] == 3500 and row["usage"]["cache_read_input_tokens"] == 1500
     # 3500 x $1 + 1500 x $0.25 + 400 x $4, per million
     assert abs(row["cost_usd"] - 0.005475) < 1e-9
-    first = client.calls[0]
-    assert first["model"] == "test-model" and first["max_completion_tokens"] == 8000
-    assert {t["function"]["name"] for t in first["tools"]} == {"list_files", "read_file", "write_file", "run_tests", "submit"}
-    second = client.calls[1]["messages"]
-    assert second[2]["role"] == "assistant" and second[2]["tool_calls"][0]["id"] == "c1"
-    assert second[3]["role"] == "tool" and second[3]["tool_call_id"] == "c1" and "def get_invoice" in second[3]["content"]
+    first, second = client.calls[0], client.calls[1]
+    assert first["model"] == "test-model" and first["reasoning"] == {"effort": "low"}
+    assert "previous_response_id" not in first and first["input"][0]["role"] == "user"
+    assert {t["name"] for t in first["tools"]} == {"list_files", "read_file", "write_file", "run_tests", "submit"}
+    # later turns chain on the previous response and send only the tool results
+    assert second["previous_response_id"].startswith("resp_")
+    assert second["input"] == [{"type": "function_call_output", "call_id": "c1", "output": second["input"][0]["output"]}]
+    assert "def get_invoice" in second["input"][0]["output"]
     PRICES.pop("test-model")
 
 
 def test_tool_errors_and_bad_json_go_back_to_the_model():
-    bad = NS(id="c1", type="function", function=NS(name="read_file", arguments="{not json"))
+    bad = NS(type="function_call", call_id="c1", name="read_file", arguments="{not json")
     client = FakeClient([
         resp(bad, call("c2", "read_file", path="../../etc/passwd")),
-        resp(content="I could not fix it.", finish="stop"),
+        resp(message("I could not fix it.")),
     ])
     row = run_task(TASK, OpenAIAgent(model="m", client=client))
-    msgs = client.calls[1]["messages"]
-    assert msgs[3]["content"].startswith("ERROR: tool arguments were not valid JSON")
-    assert msgs[4]["content"].startswith("ERROR:")
+    outputs = client.calls[1]["input"]
+    assert outputs[0]["output"].startswith("ERROR: tool arguments were not valid JSON")
+    assert outputs[1]["output"].startswith("ERROR:")
     assert row["stop"] == "end_turn" and row["outcome"] == "still-vulnerable"
 
 
-def test_refusal_and_length_stops():
-    row = run_task(TASK, OpenAIAgent(model="m", client=FakeClient([resp(refusal="no", finish="stop")])))
+def test_refusal_and_incomplete_stops():
+    row = run_task(TASK, OpenAIAgent(model="m", client=FakeClient([resp(message(refusal="no"))])))
     assert row["stop"] == "refused"
-    row = run_task(TASK, OpenAIAgent(model="m", client=FakeClient([resp(content="...", finish="length")])))
+    row = run_task(TASK, OpenAIAgent(model="m", client=FakeClient([resp(status="incomplete", reason="max_output_tokens")])))
     assert row["stop"] == "max_tokens"
+    row = run_task(TASK, OpenAIAgent(model="m", client=FakeClient([resp(status="incomplete", reason="content_filter")])))
+    assert row["stop"] == "refused"
+
+
+def test_reasoning_effort_can_be_turned_off():
+    client = FakeClient([resp(message("done"))])
+    run_task(TASK, OpenAIAgent(model="m", client=client, reasoning_effort=None))
+    assert "reasoning" not in client.calls[0]
+
+
+def test_api_errors_are_recorded():
+    client = FakeClient([RuntimeError("Error code: 400 - bad request")])
+    row = run_task(TASK, OpenAIAgent(model="m", client=client))
+    assert row["stop"] == "error" and "400" in row["error"]
 
 
 def test_out_of_credit_skips_the_remaining_tasks():
@@ -91,7 +114,7 @@ def test_out_of_credit_skips_the_remaining_tasks():
 
 def test_spending_cap_stops_before_the_next_task():
     set_price("capped", 1000.0, 1000.0)  # absurd prices so one turn crosses the cap
-    client = FakeClient([resp(content="done", finish="stop")])
+    client = FakeClient([resp(message("done"))])
     agent = OpenAIAgent(model="capped", client=client, max_cost_usd=0.5)
     run_task(TASK, agent)
     assert agent.spent_usd > 0.5
@@ -102,4 +125,4 @@ def test_spending_cap_stops_before_the_next_task():
 
 def test_tool_schema_conversion():
     tools = to_openai_tools([{"name": "x", "description": "d", "input_schema": {"type": "object"}}])
-    assert tools == [{"type": "function", "function": {"name": "x", "description": "d", "parameters": {"type": "object"}}}]
+    assert tools == [{"type": "function", "name": "x", "description": "d", "parameters": {"type": "object"}, "strict": False}]
