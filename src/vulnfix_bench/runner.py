@@ -64,7 +64,10 @@ def run_suite(tasks: list[Task], agent, out: Path | None = None, trials: int = 1
                     fh.write(json.dumps(row) + "\n")
                     fh.flush()
                 if echo:
-                    echo(f"{task.id:26} {row['outcome']:20} stop={row['stop']:10} turns={row['turns']}")
+                    line = f"{task.id:26} {row['outcome']:20} stop={row['stop']:10} turns={row['turns']}"
+                    if row.get("error"):
+                        line += f"  error: {row['error'][:300]}"
+                    echo(line)
     finally:
         if fh:
             fh.close()

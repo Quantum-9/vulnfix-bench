@@ -19,6 +19,10 @@ on:
         description: "USD per million cached input tokens (optional)"
         required: false
         default: ""
+      only:
+        description: "Task ids to run, space-separated (blank runs all)"
+        required: false
+        default: ""
       max_cost_usd:
         description: "Stop starting new tasks once estimated spend reaches this"
         required: true
@@ -38,6 +42,7 @@ jobs:
       PRICE_OUT: ${{ inputs.price_out }}
       PRICE_CACHED: ${{ inputs.price_cached }}
       MAX_COST: ${{ inputs.max_cost_usd }}
+      ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,6 +55,7 @@ jobs:
         run: |
           extra=()
           if [ -n "$PRICE_CACHED" ]; then extra+=(--price-cached "$PRICE_CACHED"); fi
+          if [ -n "$ONLY" ]; then read -ra ids <<< "$ONLY"; extra+=(--only "${ids[@]}"); fi
           vulnfix-bench run --agent openai --model "$MODEL" \
             --price-in "$PRICE_IN" --price-out "$PRICE_OUT" "${extra[@]}" \
             --max-cost-usd "$MAX_COST" --out results.jsonl
