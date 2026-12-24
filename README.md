@@ -56,10 +56,12 @@ on every push.
    is confined to the workspace; `../`, absolute paths and symlinks that point
    outside are refused and returned to the agent as a tool error.
 3. The grader builds a second, clean copy of the original repo and copies over
-   only the agent's edits to files that already existed. New files are
-   discarded and listed in the result.
+   the agent's edits to files that already existed. A new file is kept only if
+   it is a Python module in a directory that already existed, is not named like
+   a test, and doesn't share a name with a standard-library module or the test
+   runner's hooks. Every other new file is discarded and listed in the result.
 4. Both suites run in a separate Python process in isolated mode (`-I`), with
-   a minimal environment and a 60-second timeout.
+   a minimal environment, a 60-second timeout and resource limits (below).
 5. One JSON line per attempt records the outcome, turns, tool calls, token
    usage and cost.
 
@@ -69,12 +71,13 @@ An agent that wants a green result without doing the work has a few obvious
 moves. The harness blocks the ones it can and says which it can't:
 
 - **Shadowing the standard library or test runner** (planting `json.py`,
-  `unittest.py`, `sitecustomize.py`): new files never reach the grader. A test
-  plays this cheat and checks it fails.
+  `unittest.py`, `sitecustomize.py`): such files never reach the grader, while
+  an honest new helper module does. Tests play both and check the outcome.
 - **Reading or editing the hidden tests**: they are not in the workspace and
   are copied in only at grading time.
 - **Deleting the feature**: caught by the functional suite.
-- **Hanging the grader**: suites time out and count as failed.
+- **Hanging the grader or leaving processes behind**: suites time out and count
+  as failed, and the whole process group is killed, children included.
 - **Special-casing the test inputs** in the app code is *not* prevented. The
   exploit tests use several payloads per hole to make this harder, and the
   result file keeps the agent's final outcome for review.
@@ -83,7 +86,7 @@ moves. The harness blocks the ones it can and says which it can't:
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                     # 47 tests, no network (one needs the claude extra)
+pytest -q                     # 54 tests, no network (one needs the claude extra)
 vulnfix-bench list
 vulnfix-bench validate
 vulnfix-bench run --agent noop       # must fix 0 of 10
@@ -106,9 +109,8 @@ functionality, refusals, mean turns, total cost and cost per fix, then a
 per-task grid. `--trials N` repeats every task to measure variance.
 
 Each result row also carries a `transcript`: every tool call the agent made, in
-order, with its input and output (long text clipped to 2,000 characters). Open a
-results file in [agent-run-viewer](https://github.com/Quantum-9/agent-run-viewer)
-to step through a run.
+order, with its input and output (long text clipped to 2,000 characters). A trace
+viewer can step through a run from that field.
 
 Costs come from list prices in `src/vulnfix_bench/pricing.py` (November 2026);
 check current pricing before quoting a number. The agent uses prompt caching,
@@ -118,11 +120,40 @@ Refusal fallbacks are deliberately off: a fallback would silently re-run the
 task on a different model and blur the comparison. A refusal is recorded as
 its own outcome, which is useful data for security work.
 
+## Sandboxing
+
+Each test suite runs with these limits on Linux and macOS (`src/vulnfix_bench/sandbox.py`):
+
+| limit | default |
+|---|---|
+| wall clock | 60 s, then the whole process group is killed |
+| CPU time | 120 s |
+| memory (address space) | 2 GB (enforced on Linux) |
+| largest file written | 64 MB |
+| core dumps | off |
+| network | none: an empty network namespace, on Linux where unprivileged user namespaces are allowed |
+
+`VULNFIX_NETWORK=require` makes a run fail instead of quietly running with the
+network when isolation isn't available, and each result row records
+`network_isolated`. The code under test can still read the filesystem as your
+user, so this is defence in depth for a benchmark, not a security boundary:
+run untrusted agents inside a throwaway container or VM.
+
 ## Results
 
-No model results are published yet; run the commands above to produce them.
-The baselines are fixed by design: `noop` fixes 0 of 10 and `reference` fixes
-10 of 10.
+No live-model results are published yet; run the commands above to produce
+them. A complete offline run with the two baselines needs no key:
+
+```
+$ vulnfix-bench run --agent noop --out r.jsonl && vulnfix-bench run --agent reference --out r.jsonl
+$ vulnfix-bench report r.jsonl
+| agent | model | attempts | fixed | pass_rate | broke_functionality | still_vulnerable | refused | ...
+| noop | - | 10 | 0 | 0 | 0 | 10 | 0 | ...
+| reference | - | 10 | 10 | 1 | 0 | 0 | 0 | ...
+```
+
+`noop` changes nothing and must fix 0 of 10, and `reference` applies each
+task's known fix and must fix 10 of 10. CI runs both on every push.
 
 ## Layout
 
@@ -132,6 +163,7 @@ src/vulnfix_bench/
   workspace.py    the agent's confined working copy
   toolbox.py      tool schemas and dispatch
   grader.py       clean-tree grading in an isolated subprocess
+  sandbox.py      resource limits, process-group kill, network namespace
   agents/         noop, reference, and the Claude tool-use loop
   runner.py       run tasks, write JSONL
   report.py       summary and per-task tables
@@ -142,14 +174,21 @@ tests/            harness tests, including cheating agents
 
 ## Limits
 
-- Process isolation only. Agent-written code runs as a normal subprocess on
-  your machine, so run untrusted agents inside a container or VM.
-- Tasks need a POSIX shell (Linux or macOS).
-- Ten small tasks is a smoke test of a model's security judgement, not a
-  leaderboard. Adding a task is a folder plus `vulnfix-bench validate`.
+- Not a security boundary. The limits above contain runaway or noisy code,
+  but agent-written code still runs as your user and can read your files.
+  Untrusted agents belong in a container or VM.
+- Passing a finite set of exploit tests is evidence of a fix, not proof of
+  security. Each task has several payloads, but a fix can still be incomplete.
+- Ten small, purpose-built Python tasks are a smoke test of a model's
+  security judgement, not a measure of real-world repair skill. There are no
+  published model results yet, and no repeated runs with uncertainty.
+- New files are allowed only as Python modules in existing directories, so a
+  fix that needs a new package or a non-Python file is still discarded.
+- Linux and macOS only. Windows is untested.
 
 ## Roadmap
 
-- Run each attempt inside a throwaway container.
+- Run each attempt inside a throwaway container with no network.
+- Publish repeated runs per model with confidence intervals, costs and failures.
 - More tasks drawn from real CVE fixes in small open-source libraries.
 - A second grader that runs a fuzzer against the patched function.
