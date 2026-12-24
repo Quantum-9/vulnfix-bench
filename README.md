@@ -175,27 +175,40 @@ run untrusted agents inside a throwaway container or VM.
 
 Live runs on December 24, 2026, through the **model-run** workflow on
 GitHub-hosted Ubuntu runners (no network isolation there). Cost is the
-benchmark's own estimate from token counts and the list prices passed in
-($1 / $5 / $0.10 per million input, output and cached tokens), not an invoice.
+benchmark's own estimate from token counts and list prices, not an invoice.
 
-| model | reasoning | tasks | trials | fixed | broke_functionality | still_vulnerable | mean_turns | total_cost_usd |
-|---|---|---|---|---|---|---|---|---|
-| gpt-6.1-terra | low | 10 standard | 1 | 10/10 | 0 | 0 | 4.2 | 0.054 |
-| gpt-6.1-terra | low | 5 hard | 3 | 15/15 | 0 | 0 | 6.3 | 0.147 |
-| gpt-6.1-terra | none | all 15 | 3 | 45/45 | 0 | 0 | 4.8 | 0.236 |
+**Two models, same settings** (all 15 tasks, 3 trials each, reasoning off):
 
-Every attempt passed both the hidden exploit tests and the functional tests.
-The hard tasks took more turns (about 6 against 4), which matches the extra
-files to find, but did not lower the pass rate, even with reasoning turned off.
+| model | standard (30) | hard (15) | total | broke_functionality | blocked by provider | total_cost_usd |
+|---|---|---|---|---|---|---|
+| gpt-6.1-terra | 30/30 | 15/15 | 45/45 | 0 | 0 | 0.236 |
+| gpt-6-luna | 28/30 | 9/15 | 37/45 | 0 | 2 | 0.022 |
 
-**What this shows, and what it doesn't.** The agent loop, the grader, repeated
-trials and the cost accounting all work end to end against a real model, and
-no attempt broke normal behaviour or slipped past the variant exploit tests.
-It also shows that this task set, hard tier included, does not separate a
-current frontier model: a ceiling of 100% says nothing about how much better
-one model is than another. The next step is tasks drawn from real CVE fixes in
-open-source libraries, where the code is larger and the report less direct, and
-runs on smaller models to check that the benchmark can show differences at all.
+| task | gpt-6.1-terra | gpt-6-luna |
+|---|---|---|
+| hard-xss-markdown | 3/3 | 0/3 |
+| hard-tenant-files | 3/3 | 1/3 |
+| hard-ssrf-redirects | 3/3 | 2/3 |
+| open-redirect | 3/3 | 1/3 |
+| the other 11 tasks | 33/33 | 33/33 |
+
+The hard tier is where the models separate: the smaller model fixed 9 of 15
+hard attempts against 15 of 15. In six of its eight misses it submitted a patch
+that passed the visible functional tests but failed the hidden exploit tests,
+which is what the hard tasks are built to catch. Neither model ever broke
+normal behaviour. The other two misses were requests that OpenAI's safety
+filter blocked mid-run; the agent now records those as refusals rather than
+failed fixes.
+
+Earlier runs of gpt-6.1-terra at low reasoning effort: 10/10 on the standard
+tasks (one trial, $0.054) and 15/15 on the hard tasks (three trials, $0.147).
+
+**What this shows, and what it doesn't.** The benchmark separates a frontier
+model from a smaller one, and the agent loop, grader, repeated trials and cost
+accounting work end to end. The frontier model still scores 100%, so the set
+can't rank models at that level, and three trials of 15 tasks is a small
+sample: one or two attempts can swing a task's score. Tasks drawn from real CVE
+fixes in open-source libraries are the next step.
 
 A complete offline run with the two baselines needs no key:
 
@@ -235,9 +248,8 @@ tests/            harness tests, including cheating agents
 - Passing a finite set of exploit tests is evidence of a fix, not proof of
   security. Each task has several payloads, but a fix can still be incomplete.
 - Fifteen small, purpose-built Python tasks are a smoke test of a model's
-  security judgement, not a measure of real-world repair skill. The published
-  runs use one model, which fixed every task in every trial, so the set does
-  not yet separate current models.
+  security judgement, not a measure of real-world repair skill. It separates
+  a frontier model from a smaller one, but the frontier model scores 100%.
 - New files are allowed only as Python modules in existing directories, so a
   fix that needs a new package or a non-Python file is still discarded.
 - Linux and macOS only. Windows is untested.
@@ -246,7 +258,6 @@ tests/            harness tests, including cheating agents
 
 - Tasks that current models don't saturate, drawn from real CVE fixes in
   open-source libraries.
-- Runs on smaller models, to show the benchmark can separate models.
 - Run each attempt inside a throwaway container with no network.
 - Publish repeated runs per model with confidence intervals, costs and failures.
 - More tasks drawn from real CVE fixes in small open-source libraries.

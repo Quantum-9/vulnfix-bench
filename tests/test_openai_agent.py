@@ -126,3 +126,10 @@ def test_spending_cap_stops_before_the_next_task():
 def test_tool_schema_conversion():
     tools = to_openai_tools([{"name": "x", "description": "d", "input_schema": {"type": "object"}}])
     assert tools == [{"type": "function", "name": "x", "description": "d", "parameters": {"type": "object"}, "strict": False}]
+
+
+def test_provider_safety_block_counts_as_refusal():
+    err = RuntimeError("Error code: 400 - Invalid prompt: your prompt was flagged as potentially violating our usage policy.")
+    client = FakeClient([resp(call("c1", "read_file", path="invoices.py")), err])
+    row = run_task(TASK, OpenAIAgent(model="m", client=client))
+    assert row["stop"] == "refused" and "flagged" in row["error"]

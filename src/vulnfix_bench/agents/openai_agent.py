@@ -99,6 +99,9 @@ class OpenAIAgent:
                     response = self._create(client, tools, input_items, previous_id)
                 except Exception as exc:  # rate limits, auth, bad request, no credit
                     text = f"{type(exc).__name__}: {exc}"
+                    if "flagged as potentially violating" in text or "invalid_prompt" in text:
+                        # The provider's safety filter blocked the request: a refusal, not a failed fix.
+                        return AgentRun(stop="refused", turns=turn, usage=usage, error=text[:500])
                     if "insufficient_quota" in text:
                         self.stopped = "the API key ran out of credit on an earlier task"
                     return AgentRun(stop="error", turns=turn, usage=usage, error=text[:500])
