@@ -1,0 +1,70 @@
+name: model-run
+
+# Started by hand from the Actions tab. Runs the benchmark against an OpenAI
+# model using the OPENAI_API_KEY repository secret, then publishes the report
+# in the run summary and the full results as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "OpenAI model id"
+        required: true
+      price_in:
+        description: "USD per million input tokens (for the cost column and the cap)"
+        required: true
+      price_out:
+        description: "USD per million output tokens"
+        required: true
+      price_cached:
+        description: "USD per million cached input tokens (optional)"
+        required: false
+        default: ""
+      max_cost_usd:
+        description: "Stop starting new tasks once estimated spend reaches this"
+        required: true
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      MODEL: ${{ inputs.model }}
+      PRICE_IN: ${{ inputs.price_in }}
+      PRICE_OUT: ${{ inputs.price_out }}
+      PRICE_CACHED: ${{ inputs.price_cached }}
+      MAX_COST: ${{ inputs.max_cost_usd }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the key is set
+        run: test -n "$OPENAI_API_KEY" || { echo "Add an OPENAI_API_KEY repository secret first."; exit 1; }
+      - run: pip install -e ".[openai]"
+      - name: Run all tasks
+        run: |
+          extra=()
+          if [ -n "$PRICE_CACHED" ]; then extra+=(--price-cached "$PRICE_CACHED"); fi
+          vulnfix-bench run --agent openai --model "$MODEL" \
+            --price-in "$PRICE_IN" --price-out "$PRICE_OUT" "${extra[@]}" \
+            --max-cost-usd "$MAX_COST" --out results.jsonl
+      - name: Report
+        if: always()
+        run: |
+          test -f results.jsonl || exit 0
+          vulnfix-bench report results.jsonl | tee report.md
+          { echo "## vulnfix-bench: $MODEL"; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: |
+            results.jsonl
+            report.md
+          if-no-files-found: ignore
+          retention-days: 14

@@ -86,7 +86,7 @@ moves. The harness blocks the ones it can and says which it can't:
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                     # 54 tests, no network (one needs the claude extra)
+pytest -q                     # 60 tests, no network (one needs the claude extra)
 vulnfix-bench list
 vulnfix-bench validate
 vulnfix-bench run --agent noop       # must fix 0 of 10
@@ -103,6 +103,25 @@ vulnfix-bench run --agent claude --model claude-sonnet-5-5 --out results.jsonl
 vulnfix-bench run --agent claude --model claude-haiku-5-5 --out results.jsonl
 vulnfix-bench report results.jsonl
 ```
+
+To measure an OpenAI model:
+
+```bash
+pip install -e ".[openai]"
+export OPENAI_API_KEY=...
+vulnfix-bench run --agent openai --model MODEL_ID \
+  --price-in 0.15 --price-out 0.60 --max-cost-usd 3 --out results.jsonl
+```
+
+OpenAI prices aren't built in, so pass the model's current prices: they feed
+the cost column and the `--max-cost-usd` cap, which stops starting new tasks
+once the estimated spend reaches it. If the key runs out of credit, the
+remaining tasks are skipped and recorded as errors.
+
+The same run can happen on GitHub without a local setup: add an
+`OPENAI_API_KEY` repository secret, then start the **model-run** workflow from
+the Actions tab with the model id and prices. The report appears in the run
+summary, and the full results file is attached to the run.
 
 The report gives, per model: tasks fixed, pass rate, how many fixes broke
 functionality, refusals, mean turns, total cost and cost per fix, then a
@@ -164,7 +183,7 @@ src/vulnfix_bench/
   toolbox.py      tool schemas and dispatch
   grader.py       clean-tree grading in an isolated subprocess
   sandbox.py      resource limits, process-group kill, network namespace
-  agents/         noop, reference, and the Claude tool-use loop
+  agents/         noop, reference, and the Claude and OpenAI tool-use loops
   runner.py       run tasks, write JSONL
   report.py       summary and per-task tables
   pricing.py      list prices used for cost
