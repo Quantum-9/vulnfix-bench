@@ -135,3 +135,22 @@ def test_transcript_clips_long_text():
         assert len(step["input"]["content"]) < 2100 and step["input"]["content"].endswith("[5000 chars]")
     finally:
         ws.cleanup()
+
+
+def test_a_new_helper_module_is_kept_for_grading(tmp_path):
+    import shutil
+    from pathlib import Path
+    from vulnfix_bench.grader import build_tree
+    task = load_tasks()[0]
+    ws = tmp_path / "ws"
+    shutil.copytree(task.repo, ws)
+    parent = sorted({Path(f).parent.as_posix() for f in task.repo_files()})[0]
+    (ws / parent / "safe_helpers.py").write_text("def clean(x):\n    return x\n")
+    (ws / parent / "json.py").write_text("raise SystemExit")
+    tree, discarded = build_tree(task, ws)
+    try:
+        assert (tree / parent / "safe_helpers.py").exists()
+        assert not (tree / parent / "json.py").exists()
+        assert f"{parent}/json.py".lstrip("./") in [d.lstrip("./") for d in discarded]
+    finally:
+        shutil.rmtree(tree)
