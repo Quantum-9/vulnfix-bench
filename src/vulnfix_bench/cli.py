@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .agents import make_agent
+from .pricing import set_price
 from .grader import grade
 from .report import load_rows, markdown, summarize
 from .runner import run_suite, run_task
@@ -44,8 +45,14 @@ def cmd_validate(args) -> int:
 
 def cmd_run(args) -> int:
     kwargs = {}
+    if args.price_in is not None and args.price_out is not None:
+        set_price(args.model, args.price_in, args.price_out, args.price_cached)
     if args.agent == "claude":
         kwargs = {"model": args.model, "effort": args.effort, "max_turns": args.max_turns}
+    elif args.agent == "openai":
+        if args.model.startswith("claude-"):
+            raise SystemExit("--agent openai needs --model set to an OpenAI model id")
+        kwargs = {"model": args.model, "max_turns": args.max_turns, "max_cost_usd": args.max_cost_usd}
     agent = make_agent(args.agent, **kwargs)
     tasks = load_tasks(args.tasks, args.only)
     rows = run_suite(tasks, agent, Path(args.out) if args.out else None, trials=args.trials)
@@ -74,10 +81,14 @@ def main(argv: list[str] | None = None) -> int:
     v.set_defaults(fn=cmd_validate)
 
     r = sub.add_parser("run", help="run an agent over the tasks")
-    r.add_argument("--agent", choices=["noop", "reference", "claude"], required=True)
+    r.add_argument("--agent", choices=["noop", "reference", "claude", "openai"], required=True)
     r.add_argument("--model", default="claude-opus-5-5")
     r.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
     r.add_argument("--max-turns", type=int, default=25)
+    r.add_argument("--price-in", type=float, help="USD per million input tokens, for models not in the price table")
+    r.add_argument("--price-out", type=float, help="USD per million output tokens")
+    r.add_argument("--price-cached", type=float, help="USD per million cached input tokens")
+    r.add_argument("--max-cost-usd", type=float, help="openai agent: stop starting tasks once estimated spend reaches this")
     r.add_argument("--trials", type=int, default=1)
     r.add_argument("--only", nargs="*")
     r.add_argument("--out", help="append result rows to this JSONL file")

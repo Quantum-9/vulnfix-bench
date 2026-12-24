@@ -18,7 +18,7 @@ class Usage:
 
 @dataclass
 class AgentRun:
-    stop: str  # submitted | end_turn | max_turns | refused | max_tokens | error | done
+    stop: str  # submitted | end_turn | max_turns | refused | max_tokens | error | budget | done
     turns: int = 0
     usage: Usage = field(default_factory=Usage)
     error: str = ""
@@ -37,4 +37,8 @@ def make_agent(name: str, **kwargs):
         from .claude import ClaudeAgent
 
         return ClaudeAgent(**kwargs)
-    raise ValueError(f"unknown agent {name!r}; choose noop, reference or claude")
+    if name == "openai":
+        from .openai_agent import OpenAIAgent
+
+        return OpenAIAgent(**kwargs)
+    raise ValueError(f"unknown agent {name!r}; choose noop, reference, claude or openai")

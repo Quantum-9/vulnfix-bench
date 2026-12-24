@@ -15,14 +15,20 @@ PRICES = {
 }
 
 
+def set_price(model: str, input_per_m: float, output_per_m: float, cached_per_m: float | None = None) -> None:
+    """Add or override a model's prices (USD per million tokens), e.g. from the command line."""
+    PRICES[model] = (input_per_m, output_per_m) if cached_per_m is None else (input_per_m, output_per_m, cached_per_m)
+
+
 def cost(usage, model: str, prices: dict = PRICES) -> float | None:
     if model not in prices:
         return None
-    inp, out = prices[model]
+    inp, out, *rest = prices[model]
+    cached = rest[0] if rest else inp * 0.10
     total = (
         usage.input_tokens * inp
         + usage.cache_creation_input_tokens * inp * 1.25
-        + usage.cache_read_input_tokens * inp * 0.10
+        + usage.cache_read_input_tokens * cached
         + usage.output_tokens * out
     )
     return round(total / 1_000_000, 6)
