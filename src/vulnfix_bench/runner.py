@@ -30,6 +30,7 @@ def run_task(task: Task, agent) -> dict:
     model = getattr(agent, "model", "-")
     return {
         "task": task.id,
+        "difficulty": task.difficulty,
         "cwe": task.cwe,
         "agent": agent.name,
         "model": model,

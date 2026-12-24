@@ -1,0 +1,7 @@
+{
+  "id": "hard-authz-documents",
+  "title": "Documents leak across organisations",
+  "cwe": "CWE-639",
+  "difficulty": "hard",
+  "report": "A customer says they saw text from another company's confidential document while using our document service, but could not say which screen it was on. The rule is: a user may read a document if they own it, or if it is shared with their organisation; a user whose role is exactly `admin` may read every document. Make every feature follow that rule. Reading a document you may not read must raise PermissionError; features that return several documents should leave out the ones you may not read. Everything a user may read must keep working."
+}

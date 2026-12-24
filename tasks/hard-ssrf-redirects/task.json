@@ -1,0 +1,7 @@
+{
+  "id": "hard-ssrf-redirects",
+  "title": "Outbound requests reach internal services",
+  "cwe": "CWE-918",
+  "difficulty": "hard",
+  "report": "Our cloud provider flagged requests from the app server to the instance metadata service and to other hosts on our private network. The app makes outbound HTTP requests for user-supplied URLs in more than one feature. Make sure no user-supplied URL can ever cause a request to a loopback, private, link-local or otherwise internal address, by any route, while requests to public http and https sites keep working. The transport and resolver parameters are how the app is wired up in production and in tests; keep them."
+}

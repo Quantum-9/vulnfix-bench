@@ -42,3 +42,15 @@ def test_cli_report(tmp_path, capsys):
 def test_cli_validate_passes(capsys):
     assert main(["validate"]) == 0
     assert "all tasks valid" in capsys.readouterr().out
+
+
+def test_markdown_breaks_down_by_difficulty():
+    rows = [dict(r, difficulty="standard") for r in ROWS[:2]] + [
+        dict(row("h", "claude", "m1", False, "still-vulnerable"), difficulty="hard")]
+    md = markdown(summarize(rows), rows)
+    assert "| difficulty | claude (m1) |" in md
+    assert "| standard | 1/2 |" in md and "| hard | 0/1 |" in md
+
+
+def test_no_difficulty_table_for_one_tier():
+    assert "| difficulty |" not in markdown(summarize(ROWS), ROWS)

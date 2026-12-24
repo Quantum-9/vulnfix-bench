@@ -1,0 +1,7 @@
+{
+  "id": "hard-tenant-files",
+  "title": "Tenants can reach each other's documents",
+  "cwe": "CWE-22",
+  "difficulty": "hard",
+  "report": "A penetration tester reports that one tenant of the document service can get files that belong to other tenants. They did not say which feature they used. Make sure a tenant can only ever get files from its own folder, through every feature of the service, while normal access to a tenant's own files, including subfolders, keeps working."
+}

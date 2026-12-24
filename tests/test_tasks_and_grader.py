@@ -8,9 +8,38 @@ from vulnfix_bench.tasks import load_tasks
 TASKS = load_tasks()
 
 
-def test_ten_tasks_with_distinct_ids():
-    assert len(TASKS) == 10
-    assert len({t.id for t in TASKS}) == 10
+def test_fifteen_tasks_with_distinct_ids():
+    assert len(TASKS) == 15
+    assert len({t.id for t in TASKS}) == 15
+    assert sum(t.difficulty == "hard" for t in TASKS) == 5
+
+
+HARD_PARTIAL_FIXES = {
+    "hard-tenant-files": ["app/storage.py"],
+    "hard-ssrf-redirects": ["net/policy.py"],
+    "hard-sqli-sorting": ["shop/catalogue.py"],
+    "hard-authz-documents": ["docs/access.py", "docs/api.py"],
+    "hard-xss-markdown": ["web/markdown.py", "web/escape.py"],
+}
+
+
+@pytest.mark.parametrize("task_id", sorted(HARD_PARTIAL_FIXES))
+def test_hard_task_needs_more_than_the_obvious_file(task_id, tmp_path):
+    """Applying the reference fix to only the first place you'd look must not pass."""
+    import shutil
+
+    task = next(t for t in TASKS if t.id == task_id)
+    shutil.copytree(task.repo, tmp_path, dirs_exist_ok=True)
+    for f in HARD_PARTIAL_FIXES[task_id]:
+        shutil.copyfile(task.solution / f, tmp_path / f)
+    assert grade(task, tmp_path).outcome == "still-vulnerable"
+
+
+def test_hard_reports_name_no_function_or_file():
+    for t in TASKS:
+        if t.difficulty == "hard":
+            assert "`" not in t.report.replace("`admin`", "").replace("`api_keys`", "").replace("`2 < 3 & 4 > 1`", ""), t.id
+            assert ".py" not in t.report, t.id
 
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda t: t.id)

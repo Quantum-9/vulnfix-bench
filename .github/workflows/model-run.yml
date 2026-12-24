@@ -23,6 +23,14 @@ on:
         description: "Reasoning effort (none, minimal, low, medium, high)"
         required: true
         default: "low"
+      difficulty:
+        description: "Run only standard or hard tasks (blank runs both)"
+        required: false
+        default: ""
+      trials:
+        description: "Attempts per task"
+        required: true
+        default: "1"
       only:
         description: "Task ids to run, space-separated (blank runs all)"
         required: false
@@ -48,6 +56,8 @@ jobs:
       MAX_COST: ${{ inputs.max_cost_usd }}
       ONLY: ${{ inputs.only }}
       EFFORT: ${{ inputs.reasoning_effort }}
+      DIFFICULTY: ${{ inputs.difficulty }}
+      TRIALS: ${{ inputs.trials }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,10 +70,11 @@ jobs:
         run: |
           extra=()
           if [ -n "$PRICE_CACHED" ]; then extra+=(--price-cached "$PRICE_CACHED"); fi
+          if [ -n "$DIFFICULTY" ]; then extra+=(--difficulty "$DIFFICULTY"); fi
           if [ -n "$ONLY" ]; then read -ra ids <<< "$ONLY"; extra+=(--only "${ids[@]}"); fi
           vulnfix-bench run --agent openai --model "$MODEL" \
             --price-in "$PRICE_IN" --price-out "$PRICE_OUT" "${extra[@]}" \
-            --reasoning-effort "$EFFORT" --max-cost-usd "$MAX_COST" --out results.jsonl
+            --reasoning-effort "$EFFORT" --trials "$TRIALS" --max-cost-usd "$MAX_COST" --out results.jsonl
       - name: Report
         if: always()
         run: |

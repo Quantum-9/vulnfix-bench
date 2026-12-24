@@ -1,0 +1,7 @@
+{
+  "id": "hard-sqli-sorting",
+  "title": "Catalogue queries are injectable",
+  "cwe": "CWE-89",
+  "difficulty": "hard",
+  "report": "An automated scanner reports SQL injection in the shop's catalogue: the product listing and the admin search. A customer-only product field (cost_price) and the private `api_keys` table must never be readable through these features. Fix every injectable query while keeping sorting, paging and search working as they do now, including names with apostrophes and searches with % or _ in them, which must match literally."
+}

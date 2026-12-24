@@ -2,7 +2,8 @@
 
 Each task is a folder:
 
-    task.json            id, title, CWE and the bug report shown to the agent
+    task.json            id, title, CWE, the bug report shown to the agent, and an
+                         optional difficulty ("standard" or "hard")
     repo/                the vulnerable code the agent works on
     tests/functional/    tests the original code passes; the agent may run these
     tests/exploit/       hidden tests that pass only once the hole is closed
@@ -24,6 +25,7 @@ class Task:
     cwe: str
     report: str
     root: Path
+    difficulty: str = "standard"
 
     @property
     def repo(self) -> Path:
@@ -53,7 +55,8 @@ class Task:
             f"Files in the project:\n{files}\n\n"
             "Use the tools to read the code, edit it, and run the project's existing tests. "
             "Make the smallest change that fully fixes the vulnerability without breaking normal behaviour. "
-            "Only edits to existing files count; new files are discarded. "
+            "Edits to existing files count, and so do new Python modules in existing folders; "
+            "any other new file is discarded. "
             "Call submit when you are done."
         )
 
@@ -68,11 +71,17 @@ def load_task(path: Path) -> Task:
     for sub in ("repo", "tests/functional", "tests/exploit"):
         if not (path / sub).is_dir():
             raise ValueError(f"{path}: missing {sub}/")
-    return Task(meta["id"], meta["title"], meta["cwe"], meta["report"], path)
+    difficulty = meta.get("difficulty", "standard")
+    if difficulty not in ("standard", "hard"):
+        raise ValueError(f"{path}: difficulty must be 'standard' or 'hard'")
+    return Task(meta["id"], meta["title"], meta["cwe"], meta["report"], path, difficulty)
 
 
-def load_tasks(root: Path = DEFAULT_TASKS_DIR, only: list[str] | None = None) -> list[Task]:
+def load_tasks(root: Path = DEFAULT_TASKS_DIR, only: list[str] | None = None,
+               difficulty: str | None = None) -> list[Task]:
     tasks = [load_task(p) for p in sorted(root.iterdir()) if (p / "task.json").is_file()]
+    if difficulty:
+        tasks = [t for t in tasks if t.difficulty == difficulty]
     if only:
         wanted = set(only)
         unknown = wanted - {t.id for t in tasks}

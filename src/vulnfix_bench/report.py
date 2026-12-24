@@ -54,6 +54,17 @@ def markdown(summary: list[dict], rows: list[dict]) -> str:
             "still_vulnerable", "refused", "mean_turns", "total_cost_usd", "cost_per_fix_usd"]
     lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     lines += ["| " + " | ".join(_fmt(s[c]) for c in cols) + " |" for s in summary]
+    tiers = sorted({r.get("difficulty", "standard") for r in rows})
+    if len(tiers) > 1:
+        keys0 = sorted({(r["agent"], r["model"]) for r in rows})
+        lines += ["", "| difficulty | " + " | ".join(f"{a} ({m})" for a, m in keys0) + " |",
+                  "|" + "---|" * (len(keys0) + 1)]
+        for tier in tiers:
+            cells = []
+            for k in keys0:
+                rs = [r for r in rows if r.get("difficulty", "standard") == tier and (r["agent"], r["model"]) == k]
+                cells.append(f"{sum(r['passed'] for r in rs)}/{len(rs)}" if rs else "-")
+            lines.append(f"| {tier} | " + " | ".join(cells) + " |")
     tasks = sorted({r["task"] for r in rows})
     keys = sorted({(r["agent"], r["model"]) for r in rows})
     lines += ["", "| task | " + " | ".join(f"{a} ({m})" for a, m in keys) + " |", "|" + "---|" * (len(keys) + 1)]

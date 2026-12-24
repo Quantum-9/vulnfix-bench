@@ -17,7 +17,7 @@ from .tasks import DEFAULT_TASKS_DIR, load_tasks
 
 def cmd_list(args) -> int:
     for t in load_tasks(args.tasks):
-        print(f"{t.id:26} {t.cwe:8} {t.title}")
+        print(f"{t.id:26} {t.cwe:8} {t.difficulty:9} {t.title}")
     return 0
 
 
@@ -55,7 +55,7 @@ def cmd_run(args) -> int:
         kwargs = {"model": args.model, "max_turns": args.max_turns, "max_cost_usd": args.max_cost_usd,
                   "reasoning_effort": None if args.reasoning_effort == "default" else args.reasoning_effort}
     agent = make_agent(args.agent, **kwargs)
-    tasks = load_tasks(args.tasks, args.only)
+    tasks = load_tasks(args.tasks, args.only, args.difficulty)
     rows = run_suite(tasks, agent, Path(args.out) if args.out else None, trials=args.trials)
     print()
     print(markdown(summarize(rows), rows))
@@ -94,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--max-cost-usd", type=float, help="openai agent: stop starting tasks once estimated spend reaches this")
     r.add_argument("--trials", type=int, default=1)
     r.add_argument("--only", nargs="*")
+    r.add_argument("--difficulty", choices=["standard", "hard"], help="run only tasks of this difficulty")
     r.add_argument("--out", help="append result rows to this JSONL file")
     r.set_defaults(fn=cmd_run)
 

@@ -1,0 +1,7 @@
+{
+  "id": "hard-xss-markdown",
+  "title": "Stored XSS in profiles and comments",
+  "cwe": "CWE-79",
+  "difficulty": "hard",
+  "report": "Our bug bounty programme received two reports of stored cross-site scripting: one through user profiles and one through comments. The reporters say our script filter is easy to get around. Make sure nothing a user enters in any profile or comment field can run script in another user's browser: no injected tags, event-handler attributes or javascript: style links. The supported formatting (**bold**, *italic*, [links](https://...) and line breaks) must keep working, and text such as `2 < 3 & 4 > 1` must display literally."
+}
