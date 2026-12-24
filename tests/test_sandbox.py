@@ -98,3 +98,23 @@ def test_new_file_rules():
     assert not new_file_allowed("newdir/helper.py", dirs)  # no new directories
     assert not new_file_allowed("app/notes.txt", dirs)  # Python modules only
     assert not new_file_allowed("email/helper.py", dirs | {"email"})  # a directory named like a stdlib package
+
+
+def test_agent_code_cannot_see_api_keys(tmp_path, monkeypatch):
+    """Code the agent writes runs without the parent's environment, so keys never reach it."""
+    from vulnfix_bench.grader import run_suite
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-canary-should-not-leak")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-canary")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_env.py").write_text(
+        "import os, unittest\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_no_keys(self):\n"
+        "        leaked = [k for k in os.environ if 'KEY' in k or 'TOKEN' in k or 'SECRET' in k]\n"
+        "        self.assertEqual(leaked, [])\n")
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    result = run_suite(tree, tests)
+    assert result.ok, result.output
