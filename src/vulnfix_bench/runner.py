@@ -38,6 +38,7 @@ def run_task(task: Task, agent) -> dict:
         "functional_ok": result.functional.ok,
         "exploit_blocked": result.exploit.ok,
         "discarded_files": result.discarded,
+        "network_isolated": result.functional.network_isolated and result.exploit.network_isolated,
         "stop": run.stop,
         "turns": run.turns,
         "tool_calls": toolbox.calls,
