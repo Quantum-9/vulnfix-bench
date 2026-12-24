@@ -161,8 +161,28 @@ run untrusted agents inside a throwaway container or VM.
 
 ## Results
 
-No live-model results are published yet; run the commands above to produce
-them. A complete offline run with the two baselines needs no key:
+One live run, on December 24, 2026, through the **model-run** workflow on a
+GitHub-hosted Ubuntu runner (no network isolation there):
+
+| agent | model | reasoning | attempts | fixed | broke_functionality | still_vulnerable | mean_turns | total_cost_usd |
+|---|---|---|---|---|---|---|---|---|
+| openai | gpt-6.1-terra | low | 10 | 10 | 0 | 0 | 4.2 | 0.054 |
+
+Every task was fixed, each in 4 or 5 turns, passing both the hidden exploit
+tests and the functional tests. Cost is the benchmark's own estimate from the
+token counts and the list prices passed in ($1 / $5 / $0.10 per million input,
+output and cached tokens), not an invoice.
+
+**What this shows, and what it doesn't.** The agent loop, the grader and the
+cost accounting work end to end against a real model. It also shows the ten
+tasks are too easy for a current model: a perfect score at low reasoning
+effort leaves no room to tell models apart. It is one trial, so there is no
+spread across runs, and it is not evidence of real-world repair skill. Harder
+tasks (multi-file bugs, vulnerabilities without an obvious marker, partial
+fixes that pass the exploit test but not a variant) are the next step; see the
+roadmap.
+
+A complete offline run with the two baselines needs no key:
 
 ```
 $ vulnfix-bench run --agent noop --out r.jsonl && vulnfix-bench run --agent reference --out r.jsonl
@@ -200,14 +220,17 @@ tests/            harness tests, including cheating agents
 - Passing a finite set of exploit tests is evidence of a fix, not proof of
   security. Each task has several payloads, but a fix can still be incomplete.
 - Ten small, purpose-built Python tasks are a smoke test of a model's
-  security judgement, not a measure of real-world repair skill. There are no
-  published model results yet, and no repeated runs with uncertainty.
+  security judgement, not a measure of real-world repair skill. One model
+  run is published, a single trial with no spread across runs, and it scored
+  10 of 10, so the tasks no longer separate current models.
 - New files are allowed only as Python modules in existing directories, so a
   fix that needs a new package or a non-Python file is still discarded.
 - Linux and macOS only. Windows is untested.
 
 ## Roadmap
 
+- Harder tasks that current models don't saturate: multi-file bugs, no
+  obvious marker, and variant exploit tests that catch partial fixes.
 - Run each attempt inside a throwaway container with no network.
 - Publish repeated runs per model with confidence intervals, costs and failures.
 - More tasks drawn from real CVE fixes in small open-source libraries.
