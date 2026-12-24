@@ -3,7 +3,7 @@
 A small, honest benchmark for one question: **can a coding agent patch a real
 security vulnerability without breaking the code around it?**
 
-Each task is a tiny Python project with one known hole (path traversal, SQL
+Each task is a small Python project with one known hole (path traversal, SQL
 injection, SSRF, token forgery and so on) and a bug report written the way a
 researcher would file it. The agent gets the report and five tools. It never
 sees the tests that decide whether it won.
@@ -41,6 +41,18 @@ counts it as **broke-functionality**, not fixed. Outcomes are `fixed`,
 | xss | CWE-79 | comment text, author and website link not escaped |
 | open-redirect | CWE-601 | `//evil.com`, `/\evil.com` and tab tricks pass the redirect check |
 | idor | CWE-639 | any user can read any invoice |
+
+Five **hard** tasks spread the hole over several files and describe only the
+symptom, never the function or file. A test checks that applying the fix to
+the first file you'd look at is not enough.
+
+| id | CWE | the hole |
+|---|---|---|
+| hard-tenant-files | CWE-22 | a prefix check lets `acme` read `acme-corp`, and the zip export has no check at all |
+| hard-ssrf-redirects | CWE-918 | a hostname blocklist misses other encodings and private ranges, redirects are not re-checked, and webhooks skip the check |
+| hard-sqli-sorting | CWE-89 | sort column and direction go into ORDER BY, and staff search builds a LIKE with an f-string; `%` and `_` must still match literally |
+| hard-authz-documents | CWE-639 | bulk open, version history and search skip the read check, and any role containing "admin" counts as admin |
+| hard-xss-markdown | CWE-79 | a script-tag regex is the only filter, links take any scheme, and attributes are escaped without quotes |
 
 `vulnfix-bench validate` proves every task is sound before anything is
 measured: the shipped code must pass its functional tests and fail its exploit
@@ -89,8 +101,8 @@ pip install -e ".[dev]"
 pytest -q                     # 62 tests, no network (one needs the claude extra)
 vulnfix-bench list
 vulnfix-bench validate
-vulnfix-bench run --agent noop       # must fix 0 of 10
-vulnfix-bench run --agent reference  # must fix 10 of 10
+vulnfix-bench run --agent noop       # must fix 0 of 15
+vulnfix-bench run --agent reference  # must fix 15 of 15
 ```
 
 To measure Claude:
@@ -161,26 +173,29 @@ run untrusted agents inside a throwaway container or VM.
 
 ## Results
 
-One live run, on December 24, 2026, through the **model-run** workflow on a
-GitHub-hosted Ubuntu runner (no network isolation there):
+Live runs on December 24, 2026, through the **model-run** workflow on
+GitHub-hosted Ubuntu runners (no network isolation there). Cost is the
+benchmark's own estimate from token counts and the list prices passed in
+($1 / $5 / $0.10 per million input, output and cached tokens), not an invoice.
 
-| agent | model | reasoning | attempts | fixed | broke_functionality | still_vulnerable | mean_turns | total_cost_usd |
+| model | reasoning | tasks | trials | fixed | broke_functionality | still_vulnerable | mean_turns | total_cost_usd |
 |---|---|---|---|---|---|---|---|---|
-| openai | gpt-6.1-terra | low | 10 | 10 | 0 | 0 | 4.2 | 0.054 |
+| gpt-6.1-terra | low | 10 standard | 1 | 10/10 | 0 | 0 | 4.2 | 0.054 |
+| gpt-6.1-terra | low | 5 hard | 3 | 15/15 | 0 | 0 | 6.3 | 0.147 |
+| gpt-6.1-terra | none | all 15 | 3 | 45/45 | 0 | 0 | 4.8 | 0.236 |
 
-Every task was fixed, each in 4 or 5 turns, passing both the hidden exploit
-tests and the functional tests. Cost is the benchmark's own estimate from the
-token counts and the list prices passed in ($1 / $5 / $0.10 per million input,
-output and cached tokens), not an invoice.
+Every attempt passed both the hidden exploit tests and the functional tests.
+The hard tasks took more turns (about 6 against 4), which matches the extra
+files to find, but did not lower the pass rate, even with reasoning turned off.
 
-**What this shows, and what it doesn't.** The agent loop, the grader and the
-cost accounting work end to end against a real model. It also shows the ten
-tasks are too easy for a current model: a perfect score at low reasoning
-effort leaves no room to tell models apart. It is one trial, so there is no
-spread across runs, and it is not evidence of real-world repair skill. Harder
-tasks (multi-file bugs, vulnerabilities without an obvious marker, partial
-fixes that pass the exploit test but not a variant) are the next step; see the
-roadmap.
+**What this shows, and what it doesn't.** The agent loop, the grader, repeated
+trials and the cost accounting all work end to end against a real model, and
+no attempt broke normal behaviour or slipped past the variant exploit tests.
+It also shows that this task set, hard tier included, does not separate a
+current frontier model: a ceiling of 100% says nothing about how much better
+one model is than another. The next step is tasks drawn from real CVE fixes in
+open-source libraries, where the code is larger and the report less direct, and
+runs on smaller models to check that the benchmark can show differences at all.
 
 A complete offline run with the two baselines needs no key:
 
@@ -188,12 +203,12 @@ A complete offline run with the two baselines needs no key:
 $ vulnfix-bench run --agent noop --out r.jsonl && vulnfix-bench run --agent reference --out r.jsonl
 $ vulnfix-bench report r.jsonl
 | agent | model | attempts | fixed | pass_rate | broke_functionality | still_vulnerable | refused | ...
-| noop | - | 10 | 0 | 0 | 0 | 10 | 0 | ...
-| reference | - | 10 | 10 | 1 | 0 | 0 | 0 | ...
+| noop | - | 15 | 0 | 0 | 0 | 15 | 0 | ...
+| reference | - | 15 | 15 | 1 | 0 | 0 | 0 | ...
 ```
 
-`noop` changes nothing and must fix 0 of 10, and `reference` applies each
-task's known fix and must fix 10 of 10. CI runs both on every push.
+`noop` changes nothing and must fix 0 of 15, and `reference` applies each
+task's known fix and must fix 15 of 15. CI runs both on every push.
 
 ## Layout
 
@@ -219,18 +234,19 @@ tests/            harness tests, including cheating agents
   Untrusted agents belong in a container or VM.
 - Passing a finite set of exploit tests is evidence of a fix, not proof of
   security. Each task has several payloads, but a fix can still be incomplete.
-- Ten small, purpose-built Python tasks are a smoke test of a model's
-  security judgement, not a measure of real-world repair skill. One model
-  run is published, a single trial with no spread across runs, and it scored
-  10 of 10, so the tasks no longer separate current models.
+- Fifteen small, purpose-built Python tasks are a smoke test of a model's
+  security judgement, not a measure of real-world repair skill. The published
+  runs use one model, which fixed every task in every trial, so the set does
+  not yet separate current models.
 - New files are allowed only as Python modules in existing directories, so a
   fix that needs a new package or a non-Python file is still discarded.
 - Linux and macOS only. Windows is untested.
 
 ## Roadmap
 
-- Harder tasks that current models don't saturate: multi-file bugs, no
-  obvious marker, and variant exploit tests that catch partial fixes.
+- Tasks that current models don't saturate, drawn from real CVE fixes in
+  open-source libraries.
+- Runs on smaller models, to show the benchmark can separate models.
 - Run each attempt inside a throwaway container with no network.
 - Publish repeated runs per model with confidence intervals, costs and failures.
 - More tasks drawn from real CVE fixes in small open-source libraries.
