@@ -69,6 +69,40 @@ def cmd_report(args) -> int:
     return 0
 
 
+def cmd_patches(args) -> int:
+    """Write one patch record per attempt that changed something."""
+    from .patches import from_transcript, graded_only, unified_diff
+
+    tasks = {t.id: t for t in load_tasks(args.tasks)}
+    rows = load_rows([Path(p) for p in args.results])
+    out = open(args.out, "w") if args.out else sys.stdout
+    kept = skipped = 0
+    try:
+        for i, row in enumerate(rows):
+            task = tasks.get(row.get("task"))
+            if task is None:
+                skipped += 1
+                continue
+            diff = row.get("patch")
+            if diff is None:
+                files = from_transcript(row)
+                if files is None:
+                    skipped += 1
+                    continue
+                diff = unified_diff(task, graded_only(task, files))
+            if not diff:
+                continue
+            rec = {"id": f"{row.get('model', '-')}/{task.id}/{row.get('trial', 1)}/{i}", "task": task.id,
+                   "author": row.get("model", "-"), "outcome": row.get("outcome"), "diff": diff}
+            out.write(json.dumps(rec) + "\n")
+            kept += 1
+    finally:
+        if args.out:
+            out.close()
+    print(f"{kept} patches written, {skipped} rows skipped", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="vulnfix-bench", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
@@ -102,6 +136,11 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("results", nargs="+")
     rp.add_argument("--json", action="store_true")
     rp.set_defaults(fn=cmd_report)
+
+    pt = sub.add_parser("patches", help="extract each attempt's patch from result files")
+    pt.add_argument("results", nargs="+")
+    pt.add_argument("--out", help="write JSONL here instead of stdout")
+    pt.set_defaults(fn=cmd_patches)
 
     args = p.parse_args(argv)
     return args.fn(args)

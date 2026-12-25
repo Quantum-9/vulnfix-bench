@@ -1,0 +1,48 @@
+name: collect-patches
+
+# Started by hand. Downloads the results artifact of earlier model-run runs,
+# rebuilds each attempt's patch with `vulnfix-bench patches`, prints the patch
+# file to the log and attaches it to this run. Used to save the patches that
+# evals/judge labels and scores, before the 14-day artifacts expire.
+on:
+  workflow_dispatch:
+    inputs:
+      run_ids:
+        description: "model-run run ids, space-separated"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_IDS: ${{ inputs.run_ids }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Download results
+        run: |
+          read -ra ids <<< "$RUN_IDS"
+          for id in "${ids[@]}"; do
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "not a run id: $id"; exit 1; }
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" -n results -D "runs/$id"
+          done
+      - name: Rebuild patches
+        run: |
+          vulnfix-bench patches runs/*/results.jsonl --out patches.jsonl
+          echo "----- BEGIN patches.jsonl"
+          cat patches.jsonl
+          echo "----- END patches.jsonl"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patches
+          path: patches.jsonl
+          retention-days: 14

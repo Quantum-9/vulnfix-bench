@@ -7,6 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .grader import grade
+from .patches import changed_files, graded_only, unified_diff
 from .pricing import cost
 from .tasks import Task
 from .toolbox import ToolBox
@@ -25,6 +26,7 @@ def run_task(task: Task, agent) -> dict:
 
             run = AgentRun(stop="error", error=f"{type(exc).__name__}: {exc}"[:500])
         result = grade(task, ws.root)
+        patch = unified_diff(task, graded_only(task, changed_files(task, ws.root)))
     finally:
         ws.cleanup()
     model = getattr(agent, "model", "-")
@@ -48,6 +50,7 @@ def run_task(task: Task, agent) -> dict:
         "cost_usd": cost(run.usage, model),
         "seconds": round(time.monotonic() - started, 2),
         "error": run.error,
+        "patch": patch,
         "exploit_output": "" if result.exploit.ok else result.exploit.output[-1500:],
     }
 
