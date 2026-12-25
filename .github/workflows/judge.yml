@@ -65,11 +65,13 @@ jobs:
         if: inputs.list_models
         run: |
           set -o pipefail
-          code=$(curl -s -o catalog.json -w '%{http_code}' https://models.github.ai/catalog/models \
+          code=$(curl -s --compressed -o catalog.json -w '%{http_code}' https://models.github.ai/catalog/models \
             -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" \
             -H "X-GitHub-Api-Version: 2022-11-28")
           if [ "$code" != "200" ]; then echo "catalog returned HTTP $code"; head -c 500 catalog.json; exit 1; fi
-          jq -r '.[] | [.id, .publisher, .rate_limit_tier] | @tsv' catalog.json | sort | tee models.tsv
+          jq -r '(if type == "array" then . else (.models // .data // .items) end)[]
+                 | [.id, .publisher, .rate_limit_tier] | @tsv' catalog.json | sort | tee models.tsv \
+            || { echo "unexpected catalog format:"; head -c 400 catalog.json; exit 1; }
           { echo '```'; cat models.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
         if: ${{ !inputs.list_models }}
