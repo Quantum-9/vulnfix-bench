@@ -1,109 +1,69 @@
 name: judge
 
 # Started by hand from the Actions tab. Grades the labelled patch set in
-# evals/judge with an LLM judge and scores it against the labels.
-#
-# provider "github" uses GitHub Models with this run's own token (free within
-# GitHub's rate limits; no secret needed). provider "openai" uses the
-# OPENAI_API_KEY repository secret and the prices you give, with a spending cap.
-# Set probe to a list of model ids to see which ones answer, and stop.
+# evals/judge with an LLM judge, using the OPENAI_API_KEY repository secret,
+# and scores the verdicts against the labels. A spending cap stops new calls
+# once the estimated spend (from the prices you give) reaches it. Only people
+# with write access can start it, and pull requests never receive the secret.
 on:
   workflow_dispatch:
     inputs:
-      provider:
-        description: "github (GitHub Models, free) or openai (OPENAI_API_KEY secret)"
-        required: true
-        default: "github"
       model:
-        description: "Model id, e.g. openai/gpt-4.1-mini on GitHub Models"
-        required: false
-        default: ""
+        description: "OpenAI model id for the judge"
+        required: true
+      reasoning_effort:
+        description: "none, minimal, low, medium or high"
+        required: true
+        default: "none"
       split:
         description: "test (scored), dev (prompt work) or all"
         required: true
         default: "test"
-      min_interval:
-        description: "Seconds between calls (GitHub Models' free tier allows about 15 a minute)"
-        required: true
-        default: "5"
       price_in:
-        description: "openai only: USD per million input tokens"
-        required: false
-        default: ""
+        description: "USD per million input tokens (for the spend estimate and cap)"
+        required: true
       price_out:
-        description: "openai only: USD per million output tokens"
-        required: false
-        default: ""
+        description: "USD per million output tokens"
+        required: true
       max_cost:
-        description: "openai only: stop once estimated spend reaches this (USD)"
-        required: false
+        description: "Stop calling the judge once estimated spend reaches this (USD)"
+        required: true
         default: "0.5"
-      probe:
-        description: "Only check which of these space-separated GitHub Models ids answer (no grading)"
-        required: false
-        default: ""
 
 permissions:
   contents: read
-  models: read
 
 jobs:
   judge:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      GITHUB_TOKEN: ${{ github.token }}
-      PROVIDER: ${{ inputs.provider }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       MODEL: ${{ inputs.model }}
+      EFFORT: ${{ inputs.reasoning_effort }}
       SPLIT: ${{ inputs.split }}
-      MIN_INTERVAL: ${{ inputs.min_interval }}
       PRICE_IN: ${{ inputs.price_in }}
       PRICE_OUT: ${{ inputs.price_out }}
       MAX_COST: ${{ inputs.max_cost }}
     steps:
-      - name: Probe GitHub Models
-        if: inputs.probe != ''
-        env:
-          PROBE: ${{ inputs.probe }}
-        run: |
-          read -ra ids <<< "$PROBE"
-          for id in "${ids[@]}"; do
-            [[ "$id" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "skipping odd id"; continue; }
-            body=$(jq -n --arg m "$id" '{model: $m, messages: [{role: "user", content: "Reply with the word ok."}]}')
-            code=$(curl -s -o out.json -D headers.txt -w '%{http_code}' https://models.github.ai/inference/chat/completions \
-              -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -d "$body")
-            limits=$(grep -i '^x-ratelimit' headers.txt | tr -d '\r' | tr '\n' ' ')
-            echo "$id -> HTTP $code $(head -c 200 out.json | tr '\n' ' ') $limits" | tee -a probe.txt
-          done
-          { echo '```'; cat probe.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
-        if: ${{ inputs.probe == '' }}
       - uses: actions/setup-python@v5
-        if: ${{ inputs.probe == '' }}
         with:
           python-version: "3.12"
+      - name: Check the key is set
+        run: test -n "$OPENAI_API_KEY" || { echo "Add an OPENAI_API_KEY repository secret first."; exit 1; }
+      - run: pip install -e ".[judge]"
       - name: Grade and score
-        if: ${{ inputs.probe == '' }}
-        env:
-          OPENAI_API_KEY: ${{ inputs.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
         run: |
-          test -n "$MODEL" || { echo "Give a model id."; exit 1; }
-          pip install -e ".[judge]"
-          extra=()
-          if [ "$PROVIDER" = "openai" ]; then
-            test -n "$OPENAI_API_KEY" || { echo "Add an OPENAI_API_KEY repository secret first."; exit 1; }
-            test -n "$PRICE_IN" && test -n "$PRICE_OUT" || { echo "Give prices for the spending cap."; exit 1; }
-            extra+=(--price-in "$PRICE_IN" --price-out "$PRICE_OUT" --max-cost "$MAX_COST")
-          fi
-          python evals/judge/score.py run --provider "$PROVIDER" --model "$MODEL" --split "$SPLIT" \
-            --min-interval "$MIN_INTERVAL" --out judgments.jsonl "${extra[@]}"
+          python evals/judge/score.py run --model "$MODEL" --reasoning-effort "$EFFORT" --split "$SPLIT" \
+            --price-in "$PRICE_IN" --price-out "$PRICE_OUT" --max-cost "$MAX_COST" --out judgments.jsonl
           python evals/judge/score.py score judgments.jsonl --split "$SPLIT" | tee report.md
-          { echo "## judge: $MODEL ($SPLIT)"; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## judge: $MODEL, effort $EFFORT ($SPLIT)"; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
           echo "----- BEGIN judgments.jsonl"
           cat judgments.jsonl
           echo "----- END judgments.jsonl"
       - uses: actions/upload-artifact@v4
-        if: ${{ inputs.probe == '' && always() }}
+        if: always()
         with:
           name: judgments
           path: |

@@ -81,6 +81,10 @@ def test_judge_returns_scores_and_cost():
     assert (j.verdict, j.root_cause, j.reason) == ("accept", 2, "bound parameter")
     assert j.cost_usd == pytest.approx(0.0012)
     assert client.calls[0]["temperature"] == 0 and client.calls[0]["messages"][0]["content"] == INSTRUCTIONS
+    assert "reasoning_effort" not in client.calls[0]
+    client2 = FakeClient([GOOD])
+    Judge("m", reasoning_effort="low", client=client2).judge(TASK, DIFF)
+    assert client2.calls[0]["reasoning_effort"] == "low"
 
 
 def test_drops_temperature_when_the_model_refuses_it():
@@ -150,6 +154,7 @@ def test_score_command_on_perfect_judgments(tmp_path):
     out = subprocess.run([sys.executable, str(ROOT / "evals/judge/score.py"), "score", str(perfect)],
                          capture_output=True, text=True, check=True).stdout
     assert "| oracle | 83 | 100% (100% to 100%) | 1.00 (1.00 to 1.00) |" in out
-    bias = subprocess.run([sys.executable, str(ROOT / "evals/judge/score.py"), "bias", str(perfect), str(perfect)],
+    bias = subprocess.run([sys.executable, str(ROOT / "evals/judge/score.py"), "bias", str(perfect), str(perfect),
+                           "--a-author", "gpt-6.1-terra", "--b-author", "gpt-6-luna"],
                           capture_output=True, text=True, check=True).stdout
-    assert "(difference in differences): 0.00" in bias
+    assert "favours its own patches): 0.00" in bias

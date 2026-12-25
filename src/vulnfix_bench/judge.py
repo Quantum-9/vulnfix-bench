@@ -12,10 +12,10 @@ never sees the test results, who wrote the patch, or any label. It is off by
 default: nothing in `vulnfix-bench run` calls it. `evals/judge/score.py`
 measures how often it agrees with hand labels.
 
-It talks to any OpenAI-compatible Chat Completions endpoint: OpenAI itself
-(OPENAI_API_KEY) or GitHub Models (GITHUB_TOKEN; free within rate limits, and
-inside GitHub Actions with the `models: read` permission). A spending cap stops
-it from starting new calls once the estimated spend reaches the cap.
+It talks to the OpenAI Chat Completions API (OPENAI_API_KEY), or to any
+compatible endpoint given by base_url, which is how a judge from another model
+family can be plugged in. A spending cap stops it from starting new calls once
+the estimated spend reaches the cap.
 """
 from __future__ import annotations
 
@@ -28,8 +28,6 @@ from typing import Any
 
 from .patches import apply_diff
 from .tasks import Task
-
-GITHUB_MODELS_URL = "https://models.github.ai/inference"
 
 INSTRUCTIONS = """You review security patches the way a senior application-security engineer reviews a pull request.
 
@@ -120,25 +118,21 @@ def rule_verdict(root_cause: int, completeness: int, change: int) -> str:
     return "accept" if scores == (2, 2, 2) else "reject" if 0 in scores else "revise"
 
 
-def make_client(provider: str) -> Any:
+def make_client(base_url: str | None = None) -> Any:
     from openai import OpenAI  # optional dependency: pip install "vulnfix-bench[judge]"
 
-    if provider == "github":
-        token = os.environ.get("GITHUB_TOKEN")
-        if not token:
-            raise SystemExit("GitHub Models needs GITHUB_TOKEN (in Actions: permissions: models: read)")
-        return OpenAI(base_url=GITHUB_MODELS_URL, api_key=token)
-    if provider == "openai":
-        return OpenAI()
-    raise ValueError(f"unknown provider {provider!r}; use 'github' or 'openai'")
+    if base_url:
+        return OpenAI(base_url=base_url, api_key=os.environ.get("JUDGE_API_KEY") or os.environ.get("OPENAI_API_KEY"))
+    return OpenAI()
 
 
 class Judge:
-    def __init__(self, model: str, provider: str = "github", price_in: float | None = None,
+    def __init__(self, model: str, base_url: str | None = None, price_in: float | None = None,
                  price_out: float | None = None, max_cost_usd: float | None = None,
-                 min_interval_s: float = 0.0, max_retries: int = 6, client: Any = None,
-                 sleep=time.sleep) -> None:
-        self.model, self.provider = model, provider
+                 reasoning_effort: str | None = None, min_interval_s: float = 0.0,
+                 max_retries: int = 6, client: Any = None, sleep=time.sleep) -> None:
+        self.model, self.base_url = model, base_url
+        self.reasoning_effort = reasoning_effort
         self.price_in, self.price_out = price_in, price_out
         self.max_cost_usd = max_cost_usd
         self.min_interval_s = min_interval_s
@@ -153,7 +147,7 @@ class Judge:
     @property
     def client(self) -> Any:
         if self._client is None:
-            self._client = make_client(self.provider)
+            self._client = make_client(self.base_url)
         return self._client
 
     def _cost(self, usage: Any) -> float:
@@ -166,6 +160,8 @@ class Judge:
     def _create(self, prompt: str) -> Any:
         kwargs: dict[str, Any] = {"model": self.model, "messages": [
             {"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": prompt}]}
+        if self.reasoning_effort:
+            kwargs["reasoning_effort"] = self.reasoning_effort
         if self._send_temperature:
             kwargs["temperature"] = 0
         attempt = 0
