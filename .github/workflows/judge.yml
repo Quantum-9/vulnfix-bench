@@ -6,7 +6,7 @@ name: judge
 # provider "github" uses GitHub Models with this run's own token (free within
 # GitHub's rate limits; no secret needed). provider "openai" uses the
 # OPENAI_API_KEY repository secret and the prices you give, with a spending cap.
-# Set list_models to print the GitHub Models catalog and stop.
+# Set probe to a list of model ids to see which ones answer, and stop.
 on:
   workflow_dispatch:
     inputs:
@@ -38,10 +38,10 @@ on:
         description: "openai only: stop once estimated spend reaches this (USD)"
         required: false
         default: "0.5"
-      list_models:
-        description: "Only list the GitHub Models catalog"
-        type: boolean
-        default: false
+      probe:
+        description: "Only check which of these space-separated GitHub Models ids answer (no grading)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -61,26 +61,29 @@ jobs:
       PRICE_OUT: ${{ inputs.price_out }}
       MAX_COST: ${{ inputs.max_cost }}
     steps:
-      - name: List GitHub Models
-        if: inputs.list_models
+      - name: Probe GitHub Models
+        if: inputs.probe != ''
+        env:
+          PROBE: ${{ inputs.probe }}
         run: |
-          set -o pipefail
-          code=$(curl -s --compressed -o catalog.json -w '%{http_code}' https://models.github.ai/catalog/models \
-            -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28")
-          if [ "$code" != "200" ]; then echo "catalog returned HTTP $code"; head -c 500 catalog.json; exit 1; fi
-          jq -r '(if type == "array" then . else (.models // .data // .items) end)[]
-                 | [.id, .publisher, .rate_limit_tier] | @tsv' catalog.json | sort | tee models.tsv \
-            || { echo "unexpected catalog format:"; head -c 400 catalog.json; exit 1; }
-          { echo '```'; cat models.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          read -ra ids <<< "$PROBE"
+          for id in "${ids[@]}"; do
+            [[ "$id" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "skipping odd id"; continue; }
+            body=$(jq -n --arg m "$id" '{model: $m, messages: [{role: "user", content: "Reply with the word ok."}]}')
+            code=$(curl -s -o out.json -D headers.txt -w '%{http_code}' https://models.github.ai/inference/chat/completions \
+              -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -d "$body")
+            limits=$(grep -i '^x-ratelimit' headers.txt | tr -d '\r' | tr '\n' ' ')
+            echo "$id -> HTTP $code $(head -c 200 out.json | tr '\n' ' ') $limits" | tee -a probe.txt
+          done
+          { echo '```'; cat probe.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
-        if: ${{ !inputs.list_models }}
+        if: ${{ inputs.probe == '' }}
       - uses: actions/setup-python@v5
-        if: ${{ !inputs.list_models }}
+        if: ${{ inputs.probe == '' }}
         with:
           python-version: "3.12"
       - name: Grade and score
-        if: ${{ !inputs.list_models }}
+        if: ${{ inputs.probe == '' }}
         env:
           OPENAI_API_KEY: ${{ inputs.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
         run: |
@@ -100,7 +103,7 @@ jobs:
           cat judgments.jsonl
           echo "----- END judgments.jsonl"
       - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.list_models && always() }}
+        if: ${{ inputs.probe == '' && always() }}
         with:
           name: judgments
           path: |
