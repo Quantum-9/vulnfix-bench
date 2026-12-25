@@ -26,7 +26,7 @@ class ReferenceAgent:
 
     def solve(self, task, toolbox) -> AgentRun:
         for path in sorted(task.solution.rglob("*")):
-            if path.is_file():
+            if path.is_file() and "__pycache__" not in path.parts:
                 rel = path.relative_to(task.solution).as_posix()
                 out, err = toolbox.call("write_file", {"path": rel, "content": path.read_text()})
                 if err:

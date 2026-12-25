@@ -49,3 +49,17 @@ def test_patches_command(tmp_path):
     assert main(["patches", str(rows), "--out", str(out)]) == 0
     rec = json.loads(out.read_text())
     assert rec["task"] == "xss" and rec["outcome"] == "fixed" and "+++ b/render.py" in rec["diff"]
+
+
+def test_reference_agent_ignores_bytecode_left_in_a_solution(tmp_path):
+    import shutil
+    from vulnfix_bench.tasks import Task
+
+    real = _task("xss")
+    root = tmp_path / "xss"
+    shutil.copytree(real.root, root)
+    cache = root / "solution" / "__pycache__"
+    cache.mkdir()
+    (cache / "render.cpython-312.pyc").write_bytes(b"\x00\xff\xfe not text")
+    task = Task(real.id, real.title, real.cwe, real.report, root, real.difficulty)
+    assert run_task(task, make_agent("reference"))["outcome"] == "fixed"
