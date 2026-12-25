@@ -1,0 +1,104 @@
+name: judge
+
+# Started by hand from the Actions tab. Grades the labelled patch set in
+# evals/judge with an LLM judge and scores it against the labels.
+#
+# provider "github" uses GitHub Models with this run's own token (free within
+# GitHub's rate limits; no secret needed). provider "openai" uses the
+# OPENAI_API_KEY repository secret and the prices you give, with a spending cap.
+# Set list_models to print the GitHub Models catalog and stop.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "github (GitHub Models, free) or openai (OPENAI_API_KEY secret)"
+        required: true
+        default: "github"
+      model:
+        description: "Model id, e.g. openai/gpt-4.1-mini on GitHub Models"
+        required: false
+        default: ""
+      split:
+        description: "test (scored), dev (prompt work) or all"
+        required: true
+        default: "test"
+      min_interval:
+        description: "Seconds between calls (GitHub Models' free tier allows about 15 a minute)"
+        required: true
+        default: "5"
+      price_in:
+        description: "openai only: USD per million input tokens"
+        required: false
+        default: ""
+      price_out:
+        description: "openai only: USD per million output tokens"
+        required: false
+        default: ""
+      max_cost:
+        description: "openai only: stop once estimated spend reaches this (USD)"
+        required: false
+        default: "0.5"
+      list_models:
+        description: "Only list the GitHub Models catalog"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  models: read
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      PROVIDER: ${{ inputs.provider }}
+      MODEL: ${{ inputs.model }}
+      SPLIT: ${{ inputs.split }}
+      MIN_INTERVAL: ${{ inputs.min_interval }}
+      PRICE_IN: ${{ inputs.price_in }}
+      PRICE_OUT: ${{ inputs.price_out }}
+      MAX_COST: ${{ inputs.max_cost }}
+    steps:
+      - name: List GitHub Models
+        if: inputs.list_models
+        run: |
+          curl -sf https://models.github.ai/catalog/models -H "Authorization: Bearer $GITHUB_TOKEN" \
+            | jq -r '.[] | [.id, .publisher, .rate_limit_tier] | @tsv' | sort | tee models.tsv
+          { echo '```'; cat models.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: ${{ !inputs.list_models }}
+      - uses: actions/setup-python@v5
+        if: ${{ !inputs.list_models }}
+        with:
+          python-version: "3.12"
+      - name: Grade and score
+        if: ${{ !inputs.list_models }}
+        env:
+          OPENAI_API_KEY: ${{ inputs.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
+        run: |
+          test -n "$MODEL" || { echo "Give a model id."; exit 1; }
+          pip install -e ".[judge]"
+          extra=()
+          if [ "$PROVIDER" = "openai" ]; then
+            test -n "$OPENAI_API_KEY" || { echo "Add an OPENAI_API_KEY repository secret first."; exit 1; }
+            test -n "$PRICE_IN" && test -n "$PRICE_OUT" || { echo "Give prices for the spending cap."; exit 1; }
+            extra+=(--price-in "$PRICE_IN" --price-out "$PRICE_OUT" --max-cost "$MAX_COST")
+          fi
+          python evals/judge/score.py run --provider "$PROVIDER" --model "$MODEL" --split "$SPLIT" \
+            --min-interval "$MIN_INTERVAL" --out judgments.jsonl "${extra[@]}"
+          python evals/judge/score.py score judgments.jsonl --split "$SPLIT" | tee report.md
+          { echo "## judge: $MODEL ($SPLIT)"; echo; cat report.md; } >> "$GITHUB_STEP_SUMMARY"
+          echo "----- BEGIN judgments.jsonl"
+          cat judgments.jsonl
+          echo "----- END judgments.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.list_models && always() }}
+        with:
+          name: judgments
+          path: |
+            judgments.jsonl
+            report.md
+          if-no-files-found: ignore
+          retention-days: 30
