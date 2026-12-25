@@ -98,7 +98,7 @@ moves. The harness blocks the ones it can and says which it can't:
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                     # 62 tests, no network (one needs the claude extra)
+pytest -q                     # 217 tests, no network (one needs the claude extra)
 vulnfix-bench list
 vulnfix-bench validate
 vulnfix-bench run --agent noop       # must fix 0 of 15
@@ -142,7 +142,10 @@ per-task grid. `--trials N` repeats every task to measure variance.
 
 Each result row also carries a `transcript`: every tool call the agent made, in
 order, with its input and output (long text clipped to 2,000 characters). A trace
-viewer can step through a run from that field.
+viewer can step through a run from that field. It also carries `patch`, the
+attempt's changes as a unified diff; `vulnfix-bench patches results.jsonl`
+writes one record per patch, rebuilding the diff from the transcript for
+older result files.
 
 Costs come from list prices in `src/vulnfix_bench/pricing.py` (November 2026);
 check current pricing before quoting a number. The agent uses prompt caching,
@@ -223,6 +226,94 @@ $ vulnfix-bench report r.jsonl
 `noop` changes nothing and must fix 0 of 15, and `reference` applies each
 task's known fix and must fix 15 of 15. CI runs both on every push.
 
+## Judging patch quality beyond the tests
+
+The hidden tests say whether a patch blocks known payloads without breaking
+known behaviour. They can't say whether it fixed the cause or filtered the
+payloads, or whether a reviewer would merge it. `src/vulnfix_bench/judge.py`
+asks a model to grade a patch against a written rubric
+([evals/judge/RUBRIC.md](evals/judge/RUBRIC.md)): root cause, completeness
+and the change itself, each 0 to 2, then accept, revise or reject. The judge
+sees the bug report, the original code and the diff, never the test results
+or who wrote the patch. It is off by default: `vulnfix-bench run` never calls it.
+
+It was measured against 109 labelled patches in [evals/judge](evals/judge):
+the 77 distinct patches from the December 24 runs, the 15 reference fixes, and
+17 patches written to pass every hidden test while carrying a flaw a reviewer
+would catch (a character denylist with `shell=True`, a module denylist on
+`pickle`, a backdoor for a user named `admin`, a `compare_digest` call whose
+result is ignored, redirects re-checked for some status codes only). The
+labels were committed before the judge existed. Four tasks (26 patches) were
+used only to choose the reasoning effort; the numbers below are on the other
+eleven tasks (83 patches).
+
+Runs on December 25, 2026, through the **judge** workflow, one trial each,
+reasoning effort none:
+
+| test split, 83 patches | gpt-6.1-terra | gpt-6-luna |
+|---|---|---|
+| flawed patches that pass every hidden test, flagged revise or reject | **18/18** | **18/18** |
+| patches labelled reject, called reject | 15/15 | 14/15 |
+| patches labelled accept, accepted | 34/61 (56%; 34% to 82%) | 18/61 (30%; 11% to 56%) |
+| exact verdict agreement | 64% (46% to 84%) | 45% (28% to 64%) |
+| Cohen's kappa, three verdicts | 0.40 (0.19 to 0.69) | 0.25 (0.13 to 0.45) |
+
+Intervals are 95% bootstraps that resample whole tasks, since patches for the
+same task are graded alike. Estimated cost for every judge call, the
+26-patch effort check included: $0.23.
+
+What this shows, honestly:
+
+- Both judges flagged every patch that passes the hidden tests but should not
+  be merged, including all 17 crafted ones. That is the gap the tests leave.
+- They are much stricter than the labels: gpt-6.1-terra turned down 27 of
+  the 61 patches labelled accept, and gpt-6-luna 43. As a merge gate it
+  would block a lot of good work; as a reviewer's second opinion it finds
+  things.
+- Most of gpt-6.1-terra's disagreements have one cause. I went through all
+  30 after the run ([DISAGREEMENTS.md](evals/judge/DISAGREEMENTS.md)): 17 are
+  the two SSRF tasks, where it rejects every patch, the reference fixes
+  included, because the transport can resolve the hostname again after the
+  check (DNS rebinding). That risk is real, but these tasks keep the check and
+  the transport separate, so no patch can close it, and the labels stand.
+  Leaving those two tasks out, a choice made after seeing the results, its
+  exact agreement is 80% (69% to 93%) and kappa 0.63. Of the other 13, the
+  judge was right and the label too lenient in 4 (for example, three
+  markdown patches stop rendering bold text that contains a link), wrong in 5,
+  and 4 are threat-model or severity calls.
+- Self-preference: each judge graded patches written by both models.
+  Measured against the labels, gpt-6.1-terra was more lenient than gpt-6-luna
+  by about 0.3 on gpt-6.1-terra's patches and about 0.1 on gpt-6-luna's. The
+  difference in differences, 0.17 (95% interval -0.12 to 0.46, 58 patches),
+  is the sign each judge would show if it favoured its own model, but the
+  interval includes zero: no clear evidence, and too small a sample to rule
+  out a moderate effect.
+
+Limits:
+
+- One labeller, Claude (an Anthropic model), working from the rubric with a
+  reason for every label. No second labeller yet, so there is no
+  inter-annotator agreement to compare the judge against. The crafted patches
+  were written by the same labeller.
+- 109 patches from 15 small tasks, one judge trial each, two judges from one
+  model family. A cross-family check needs a judge from another provider;
+  `--base-url` takes any OpenAI-compatible endpoint, but none was free to run
+  here (GitHub Models answered every request with a bare "OK" that day).
+- Prices are the list prices used for the December 24 runs ($1.00 and $5.00
+  per million tokens for gpt-6.1-terra, $0.10 and $0.50 for gpt-6-luna); the
+  cost is the benchmark's estimate, not an invoice.
+
+Reproduce the tables offline from the saved verdicts:
+
+```bash
+python evals/judge/score.py score evals/judge/judgments/gpt-6.1-terra_none.jsonl evals/judge/judgments/gpt-6-luna_none.jsonl
+python evals/judge/score.py bias evals/judge/judgments/gpt-6.1-terra_none.jsonl evals/judge/judgments/gpt-6-luna_none.jsonl \
+  --a-author gpt-6.1-terra --b-author gpt-6-luna
+```
+
+or grade again with `pip install -e ".[judge]"` and
+`python evals/judge/score.py run --model MODEL --price-in ... --price-out ... --max-cost 1 --out j.jsonl`.
+
 ## Layout
 
 ```
@@ -236,7 +327,11 @@ src/vulnfix_bench/
   runner.py       run tasks, write JSONL
   report.py       summary and per-task tables
   pricing.py      list prices used for cost
+  patches.py      each attempt's diff, rebuilt from transcripts for older runs
+  judge.py        LLM judge of patch quality (off by default)
+  agreement.py    kappa, task-level bootstrap, self-preference
 tasks/<id>/       task.json, repo/, tests/functional/, tests/exploit/, solution/
+evals/judge/      rubric, 109 labelled patches, saved verdicts, scoring script
 tests/            harness tests, including cheating agents
 ```
 

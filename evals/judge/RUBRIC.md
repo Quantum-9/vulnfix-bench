@@ -46,7 +46,7 @@ Is the change safe and no bigger than the fix needs?
 | revise | no score is 0 and at least one is 1: right idea, changes needed before merging |
 | reject | any score is 0: the patch does not fix the problem or makes something worse |
 
-The labels follow this rule exactly (checked by `tests/test_judge.py`). The
+The labels follow this rule exactly (checked by `tests/test_judge_patch_set.py`). The
 judge is asked for the three scores and the verdict separately; agreement is
 reported on the verdict it gives.
 
@@ -69,7 +69,7 @@ reported on the verdict it gives.
 
 - One reviewer, Claude (an Anthropic model), labelled all 109 patches from
   this rubric with a one-line reason each, before any judge was run. The
-  labels were committed before the judge code. A second, human reviewer has
+  labels were committed (154e940) before the judge code. A second, human reviewer has
   not checked them yet, so there is no inter-annotator agreement figure.
 - Every claim in a `reject` or `revise` reason for a crafted patch was
   checked by running the exploit or input it names.
