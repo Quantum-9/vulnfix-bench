@@ -64,8 +64,12 @@ jobs:
       - name: List GitHub Models
         if: inputs.list_models
         run: |
-          curl -sf https://models.github.ai/catalog/models -H "Authorization: Bearer $GITHUB_TOKEN" \
-            | jq -r '.[] | [.id, .publisher, .rate_limit_tier] | @tsv' | sort | tee models.tsv
+          set -o pipefail
+          code=$(curl -s -o catalog.json -w '%{http_code}' https://models.github.ai/catalog/models \
+            -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28")
+          if [ "$code" != "200" ]; then echo "catalog returned HTTP $code"; head -c 500 catalog.json; exit 1; fi
+          jq -r '.[] | [.id, .publisher, .rate_limit_tier] | @tsv' catalog.json | sort | tee models.tsv
           { echo '```'; cat models.tsv; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
         if: ${{ !inputs.list_models }}
