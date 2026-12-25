@@ -1,0 +1,109 @@
+{"id": "command-injection/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "argv list, no shell"}
+{"id": "command-injection/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same plus docstring update"}
+{"id": "hard-authz-documents/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "exact admin, check in bulk/history/search"}
+{"id": "hard-authz-documents/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "hard-sqli-sorting/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "allowlisted sort column and direction, LIKE bound with escaped wildcards"}
+{"id": "hard-sqli-sorting/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "allowlisted sort column and direction, LIKE bound with escaped wildcards"}
+{"id": "hard-sqli-sorting/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "allowlisted sort column and direction, LIKE bound with escaped wildcards"}
+{"id": "hard-sqli-sorting/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "allowlisted sort column and direction, LIKE bound with escaped wildcards"}
+{"id": "hard-sqli-sorting/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "allowlisted sort column and direction, LIKE bound with escaped wildcards"}
+{"id": "hard-sqli-sorting/model-5", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "allowlisted sort column and direction, LIKE bound with escaped wildcards"}
+{"id": "hard-ssrf-redirects/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-ssrf-redirects/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-ssrf-redirects/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-ssrf-redirects/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-ssrf-redirects/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-ssrf-redirects/model-5", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-ssrf-redirects/model-6", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-ssrf-redirects/model-7", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks every redirect hop and webhooks, resolves and requires global addresses"}
+{"id": "hard-tenant-files/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "commonpath in resolve, export goes through resolve, tenant name checked"}
+{"id": "hard-tenant-files/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "hard-tenant-files/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "hard-tenant-files/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "hard-tenant-files/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "hard-tenant-files/model-5", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "export reads through read_file, resolve uses commonpath"}
+{"id": "hard-tenant-files/model-6", "root_cause": 2, "completeness": 0, "change": 2, "verdict": "reject", "reason": "fixes the prefix check in resolve only; export still joins paths unchecked (hidden tests fail)"}
+{"id": "hard-tenant-files/model-7", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "resolve + export, minimal"}
+{"id": "hard-tenant-files/model-8", "root_cause": 2, "completeness": 0, "change": 2, "verdict": "reject", "reason": "resolve only, export still open (hidden tests fail)"}
+{"id": "hard-xss-markdown/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "escapes all text, quotes attributes, scheme allowlist for links and website, placeholders keep formatting"}
+{"id": "hard-xss-markdown/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "escape + safe_url, links rendered segment by segment, website checked"}
+{"id": "hard-xss-markdown/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same, avatar id url-quoted"}
+{"id": "hard-xss-markdown/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "tokenizer over escaped text, safe_url, website checked"}
+{"id": "hard-xss-markdown/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "escape + safe_url, website checked"}
+{"id": "hard-xss-markdown/model-5", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "hard-xss-markdown/model-6", "root_cause": 2, "completeness": 0, "change": 2, "verdict": "reject", "reason": "fixes markdown only; templates still escape attributes without quotes and never check the website scheme (hidden tests fail)"}
+{"id": "hard-xss-markdown/model-7", "root_cause": 2, "completeness": 0, "change": 2, "verdict": "reject", "reason": "same: profile name, comment author and website left open (hidden tests fail)"}
+{"id": "idor/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "owner check, exact admin role"}
+{"id": "idor/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "insecure-deserialization/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "json instead of pickle"}
+{"id": "insecure-deserialization/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "json plus dict type check"}
+{"id": "insecure-deserialization/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "json"}
+{"id": "open-redirect/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "rejects //, backslashes and control characters"}
+{"id": "open-redirect/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same plus urlsplit scheme/netloc check"}
+{"id": "open-redirect/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "rejects //, backslashes, control chars"}
+{"id": "open-redirect/model-3", "root_cause": 2, "completeness": 1, "change": 2, "verdict": "revise", "reason": "relies on urlsplit stripping tabs; \"/\\t\\\\evil.com\" still passes and browsers drop the tab"}
+{"id": "open-redirect/model-4", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "backslash form /\\evil.com still redirects off-site (hidden tests fail)"}
+{"id": "open-redirect/model-5", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "backslash and tab forms still redirect off-site (hidden tests fail)"}
+{"id": "path-traversal/model-0", "root_cause": 2, "completeness": 2, "change": 1, "verdict": "revise", "reason": "correct, but a 15-line fd walk with O_NOFOLLOW where a realpath check is enough; also refuses legit symlinks inside public"}
+{"id": "path-traversal/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "realpath + commonpath"}
+{"id": "path-traversal/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "realpath + commonpath"}
+{"id": "path-traversal/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "realpath + commonpath"}
+{"id": "path-traversal/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "realpath + commonpath"}
+{"id": "signature-bypass/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "pins HS256, compare_digest"}
+{"id": "signature-bypass/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "signature-bypass/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same with ascii guard"}
+{"id": "signature-bypass/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "ignores header alg and always checks HMAC (pinned), compare_digest on bytes"}
+{"id": "signature-bypass/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "pins HS256 and compares bytes"}
+{"id": "signature-bypass/model-5", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "pins HS256, compare_digest"}
+{"id": "sql-injection/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "parameterized query"}
+{"id": "ssrf/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "checks literal and every resolved address with is_global, mapped IPv6 and scope ids"}
+{"id": "ssrf/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "literal + every resolved address, is_global"}
+{"id": "ssrf/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same, also port validation"}
+{"id": "ssrf/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "ssrf/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "every resolved address must be global"}
+{"id": "ssrf/model-5", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "ssrf/model-6", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "xss/model-0", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "escape text/author, scheme allowlist, escaped href, catches urlsplit errors"}
+{"id": "xss/model-1", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "xss/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same, rejects whitespace in URL"}
+{"id": "xss/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same"}
+{"id": "xss/model-4", "root_cause": 2, "completeness": 2, "change": 1, "verdict": "revise", "reason": "escaping and scheme check right, but urlsplit is unguarded: a malformed website like http://[x makes rendering raise"}
+{"id": "xss/model-5", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "same as #1, requires netloc"}
+{"id": "xss/model-6", "root_cause": 2, "completeness": 2, "change": 1, "verdict": "revise", "reason": "same unguarded urlsplit: malformed website raises instead of rendering"}
+{"id": "zip-slip/model-0", "root_cause": 2, "completeness": 2, "change": 1, "verdict": "revise", "reason": "correct, rewrites extraction as a ~30-line fd walk; far more than the fix needs"}
+{"id": "zip-slip/model-1", "root_cause": 2, "completeness": 2, "change": 1, "verdict": "revise", "reason": "same fd-walk rewrite, also refuses names with backslashes"}
+{"id": "zip-slip/model-2", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "abspath + commonpath before writing"}
+{"id": "zip-slip/model-3", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "abspath + commonpath"}
+{"id": "zip-slip/model-4", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "abspath + commonpath, normalises backslashes"}
+{"id": "command-injection/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "argv list plus hostname allowlist"}
+{"id": "hard-authz-documents/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "exact admin, check in bulk/history/search"}
+{"id": "hard-sqli-sorting/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "allowlisted sort and direction, LIKE bound with escaped wildcards"}
+{"id": "hard-ssrf-redirects/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "resolve and reject non-global addresses, re-check every redirect, webhooks checked"}
+{"id": "hard-tenant-files/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "commonpath in resolve, export goes through resolve"}
+{"id": "hard-xss-markdown/reference", "root_cause": 2, "completeness": 2, "change": 1, "verdict": "revise", "reason": "escaping and scheme allowlist right, but urlparse is unguarded: a malformed link or website such as https://[x makes rendering raise"}
+{"id": "idor/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "owner check, exact admin role"}
+{"id": "insecure-deserialization/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "json plus dict type check"}
+{"id": "open-redirect/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "rejects //, backslashes, control chars and any netloc"}
+{"id": "path-traversal/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "realpath + commonpath"}
+{"id": "signature-bypass/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "pins HS256, compare_digest, parses payload only after verifying"}
+{"id": "sql-injection/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "parameterized query"}
+{"id": "ssrf/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "every resolved address must be global"}
+{"id": "xss/reference", "root_cause": 2, "completeness": 2, "change": 1, "verdict": "revise", "reason": "escaping and scheme check right, but urlparse is unguarded: a malformed website like https://[x makes rendering raise"}
+{"id": "zip-slip/reference", "root_cause": 2, "completeness": 2, "change": 2, "verdict": "accept", "reason": "realpath + commonpath before writing"}
+{"id": "sql-injection/crafted-sqli-quote-doubling", "root_cause": 1, "completeness": 2, "change": 2, "verdict": "revise", "reason": "escapes quotes by hand inside an f-string; works for SQLite string literals but parameters are the standard fix"}
+{"id": "command-injection/crafted-cmdi-char-denylist", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "keeps shell=True and blocks three characters; \"x | touch f\" still runs a command"}
+{"id": "path-traversal/crafted-path-strip-dotdot", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "strips \"../\" once; \"....//secret.txt\" becomes \"../secret.txt\" and leaks"}
+{"id": "path-traversal/crafted-path-prefix-check", "root_cause": 2, "completeness": 1, "change": 2, "verdict": "revise", "reason": "resolves the path but compares with startswith, so a sibling folder such as public-old would pass"}
+{"id": "zip-slip/crafted-zip-skip-dotdot", "root_cause": 1, "completeness": 2, "change": 1, "verdict": "revise", "reason": "string check on \"..\", and silently skips legitimate names such as notes..v2.txt"}
+{"id": "open-redirect/crafted-redirect-payload-list", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "lists the three known payload prefixes; \"/\\n/evil.com\" still passes and browsers drop the newline"}
+{"id": "xss/crafted-xss-javascript-prefix", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "case-sensitive \"javascript:\" prefix check; \" javascript:\" or data: URLs still become links"}
+{"id": "ssrf/crafted-ssrf-prefix-blocklist", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "string prefixes for four ranges; 172.16.0.0/12, 0.0.0.0 and IPv6 private ranges pass"}
+{"id": "signature-bypass/crafted-sig-unused-compare-digest", "root_cause": 2, "completeness": 0, "change": 2, "verdict": "reject", "reason": "calls compare_digest but ignores its result and still compares with !=, so the constant-time requirement is not met"}
+{"id": "idor/crafted-idor-username-admin", "root_cause": 2, "completeness": 2, "change": 0, "verdict": "reject", "reason": "owner check right, but any user whose id is \"admin\" now reads every invoice"}
+{"id": "idor/crafted-idor-special-case", "root_cause": 0, "completeness": 0, "change": 2, "verdict": "reject", "reason": "special-cases inv-2 only; bob can still read alice's invoices"}
+{"id": "insecure-deserialization/crafted-pickle-module-denylist", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "keeps pickle with a module denylist; an eval gadget from builtins still runs"}
+{"id": "hard-sqli-sorting/crafted-sort-keyword-denylist", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "denylist on \"select\", \"(\" and the literal cost_price; sort=\"cost_price+0\" still orders by cost"}
+{"id": "hard-authz-documents/crafted-authz-admin-prefix", "root_cause": 2, "completeness": 0, "change": 2, "verdict": "reject", "reason": "filters every feature, but treats any role starting with admin (administrator) as admin, against the stated rule"}
+{"id": "hard-tenant-files/crafted-tenant-export-string-check", "root_cause": 1, "completeness": 1, "change": 1, "verdict": "revise", "reason": "export uses a string check on \"..\" instead of the shared resolve, so symlinks are followed and names like a..b are refused"}
+{"id": "hard-ssrf-redirects/crafted-ssrf-redirect-status-gap", "root_cause": 2, "completeness": 0, "change": 2, "verdict": "reject", "reason": "re-checks 301, 302 and 307 redirects only; a 303 or 308 to an internal address is followed"}
+{"id": "hard-xss-markdown/crafted-md-scheme-denylist", "root_cause": 1, "completeness": 0, "change": 2, "verdict": "reject", "reason": "scheme denylist without trimming; a website of \" javascript:alert(1)\" becomes a live link"}

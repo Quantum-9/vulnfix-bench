@@ -13,6 +13,8 @@ import difflib
 import re
 from pathlib import Path
 
+_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
 from .tasks import Task
 
 _CLIPPED = re.compile(r"\.\.\. \[\d+ chars\]$")
@@ -73,4 +75,53 @@ def from_transcript(row: dict) -> dict[str, str] | None:
         if _CLIPPED.search(content):
             return None
         files[path.removeprefix("./")] = content
+    return files
+
+
+def apply_diff(task: Task, diff: str) -> dict[str, str]:
+    """Final text of each file a unified diff (as written by ``unified_diff``) touches.
+
+    Context and removed lines must match the original exactly, so a diff that
+    no longer fits the task's code raises ValueError instead of applying loosely.
+    """
+    files: dict[str, str] = {}
+    lines = diff.splitlines(keepends=True)
+    i = 0
+    while i < len(lines):
+        if not lines[i].startswith("--- "):
+            raise ValueError(f"expected a file header, got {lines[i]!r}")
+        new = lines[i + 1]
+        if not new.startswith("+++ b/"):
+            raise ValueError(f"expected +++ b/<path>, got {new!r}")
+        rel = new[6:].rstrip("\n")
+        orig = task.repo / rel
+        before = orig.read_text().splitlines(keepends=True) if lines[i].startswith("--- a/") else []
+        out: list[str] = []
+        pos = 0
+        i += 2
+        while i < len(lines) and lines[i].startswith("@@"):
+            m = _HUNK.match(lines[i])
+            if not m:
+                raise ValueError(f"bad hunk header {lines[i]!r}")
+            old_left = 1 if m.group(2) is None else int(m.group(2))
+            new_left = 1 if m.group(4) is None else int(m.group(4))
+            start = int(m.group(1)) - (0 if old_left == 0 else 1)
+            out.extend(before[pos:start])
+            pos = start
+            i += 1
+            while old_left or new_left:
+                if i >= len(lines) or lines[i][:1] not in (" ", "-", "+"):
+                    raise ValueError(f"{rel}: hunk ends early")
+                tag, text = lines[i][0], lines[i][1:]
+                if tag in (" ", "-"):
+                    if pos >= len(before) or before[pos] != text:
+                        raise ValueError(f"{rel}: diff does not match line {pos + 1}")
+                    pos += 1
+                    old_left -= 1
+                if tag in (" ", "+"):
+                    out.append(text)
+                    new_left -= 1
+                i += 1
+        out.extend(before[pos:])
+        files[rel] = "".join(out)
     return files
